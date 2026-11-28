@@ -37,20 +37,19 @@ fun SettingsScreen(
     city: String,
     refreshSec: Int,
     notifyOn: Boolean,
-    amapAgree: Boolean,
+    alertDefault: Int,
+    onAlertDefaultChange: (Int) -> Unit,
     themeMode: String,
     floatBar: Boolean,
     onPickCity: () -> Unit,
     onRefreshChange: (Int) -> Unit,
     onNotifyChange: (Boolean) -> Unit,
-    onAmapChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit,
     onFloatBarChange: (Boolean) -> Unit,
 ) {
     var showSources by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
     var showPerms by remember { mutableStateOf(false) }
-    var showGeo by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val versionName = runCatching {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -96,17 +95,32 @@ fun SettingsScreen(
                 checked = notifyOn,
                 onChange = onNotifyChange
             )
-        }
-
-        Group("定位") {
-            ToggleRow(
-                title = "高德定位",
-                subtitle = "使用高德定位SDK来进行定位，关闭后使用系统定位",
-                checked = amapAgree,
-                onChange = onAmapChange
-            )
             RowDivider()
-            LinkRow("位置信息说明", "查看") { showGeo = true }
+            LabeledRowSeg("默认提前提醒") {
+                listOf("1", "3", "5", "8").forEach { m ->
+                    val selected = alertDefault == m.toInt()
+                    GlassChip(
+                        modifier = Modifier.weight(1f),
+                        corner = 11.dp,
+                        selected = selected,
+                        onClick = { onAlertDefaultChange(m.toInt()) }
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "$m 分",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) MaterialTheme.colorScheme.primary else TextPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Group("关于") {
@@ -128,6 +142,14 @@ fun SettingsScreen(
             LinkRow("数据来源", "查看") { showSources = true }
             RowDivider()
             LinkRow("权限说明", "查看") { showPerms = true }
+            RowDivider()
+            LinkRow("用户协议", "查看") {
+                openUrl(ctx, TERMS_URL)
+            }
+            RowDivider()
+            LinkRow("隐私政策", "查看") {
+                openUrl(ctx, PRIVACY_URL)
+            }
             RowDivider()
             LinkRow("项目地址", "前往") {
                 openUrl(ctx, "https://github.com/ENDDREAM-ZM/Tracing")
@@ -167,41 +189,6 @@ fun SettingsScreen(
                             if (p.required) "必需" else "可选",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (p.required) MaterialTheme.colorScheme.primary else TextMuted
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showGeo) {
-        GlassDialog(
-            onDismissRequest = { showGeo = false },
-            title = "位置信息",
-            subtitle = "追迹如何获取和使用位置",
-            buttons = {
-                GlassDialogButton("知道了") { showGeo = false }
-            }
-        ) {
-            Column {
-                listOf(
-                    "定位来源" to "高德定位 SDK",
-                    "使用目的" to "识别城市、查找附近站点与车辆距离",
-                    "收集内容" to "位置、设备与网络信息",
-                    "后台使用" to "不在后台定位"
-                ).forEach { (k, v) ->
-                    Row(Modifier.padding(vertical = 3.dp)) {
-                        Text(
-                            k,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted,
-                            modifier = Modifier.width(80.dp)
-                        )
-                        Text(
-                            v,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -417,17 +404,6 @@ private fun LicenseRow(item: LicenseEntry) {
     }
 }
 
-private fun openUrl(ctx: android.content.Context, url: String) {
-    runCatching {
-        ctx.startActivity(
-            android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse(url)
-            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-}
-
 @Composable
 private fun CityButton(city: String, onClick: () -> Unit) {
     Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -555,7 +531,7 @@ private val permList = listOf(
     PermItem("位置信息", "定位所在城市、附近站点与最近车辆", false),
     PermItem("通知", "公交、地铁的到站提醒", false),
     PermItem("振动", "到站提醒时用振动提示", false),
-    PermItem("网络", "获取线路、站点、实时车辆与地铁线网数据", true)
+    PermItem("网络", "获取线路、站点、实时车辆、地铁线网与导航数据", true)
 )
 
 val TextPrimary: Color

@@ -21,8 +21,8 @@ android {
         applicationId = "com.enddream.tracing"
         minSdk = 28
         targetSdk = 36
-        versionCode = 322
-        versionName = "1.5.2"
+        versionCode = 325
+        versionName = "1.5.3"
         vectorDrawables.useSupportLibrary = true
         manifestPlaceholders["amapKey"] =
             keystoreProps.getProperty("amapKey") ?: "00000000000000000000000000000000"
@@ -76,6 +76,12 @@ android {
         resources {
             excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "META-INF/*.kotlin_module")
         }
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        dex {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -95,5 +101,4 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.github.kyant0:backdrop:1.0.6")
     implementation(files("libs/amap-location-11.3.101.jar"))
-    implementation(files("libs/amap-search-9.7.1.jar"))
 }

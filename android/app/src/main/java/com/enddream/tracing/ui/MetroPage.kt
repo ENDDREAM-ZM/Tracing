@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enddream.tracing.Notify
 import com.enddream.tracing.data.Prefs
 import com.enddream.tracing.data.MetroPredict
+import com.enddream.tracing.data.Geo
+import com.enddream.tracing.data.MetroTransfer
+import com.enddream.tracing.Locate
 import com.enddream.tracing.data.MetroTimetable
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -63,15 +67,25 @@ fun MetroPage(
     val state by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var alertStation by remember { mutableStateOf<String?>(null) }
+    var alertMinutes by remember { mutableIntStateOf(3) }
     val alertKey = state.selectedLine?.fullName.orEmpty() + "|" + if (state.reverse) 2 else 1
     LaunchedEffect(alertKey) {
         alertStation = com.enddream.tracing.data.AlertStore.get(
             state.selectedLine?.fullName.orEmpty(),
             if (state.reverse) 2 else 1
         )
+        val armed = com.enddream.tracing.data.AlertStore.minutes(
+            state.selectedLine?.fullName.orEmpty(),
+            if (state.reverse) 2 else 1
+        )
+        if (armed > 0) alertMinutes = armed
     }
     var alerted by remember { mutableStateOf(false) }
     var detailStation by remember { mutableStateOf<com.enddream.tracing.data.RailRow.Station?>(null) }
+    var transferAsk by remember { mutableStateOf<com.enddream.tracing.data.MetroLineRow?>(null) }
+    var currentStation by remember { mutableStateOf<String?>(null) }
+    var alertAsk by remember { mutableStateOf<String?>(null) }
+    var alertNoAsk by remember { mutableStateOf(false) }
     var showTimetable by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -79,6 +93,10 @@ fun MetroPage(
 
     LaunchedEffect(Unit) {
         if (Prefs.metroNoticeOff(ctx)) vm.noticeOff = true
+        val dm = Prefs.alertMinutes(ctx)
+        vm.setAlertDefault(dm)
+        alertMinutes = if (dm > 0) dm else 3
+        alertNoAsk = Prefs.alertNoAsk(ctx)
     }
 
     BackHandler(enabled = showTimetable || state.selectedLine != null || state.city != null) {
@@ -94,7 +112,21 @@ fun MetroPage(
         vm.loadNotice(line, if (state.reverse) 2 else 1)
     }
 
-    LaunchedEffect(state.selectedLine, alertStation, state.minuteOfDay) {
+    LaunchedEffect(state.selectedLine?.fullName, state.reverse) {
+        val line = state.selectedLine ?: return@LaunchedEffect
+        currentStation = null
+        if (line.stations.isEmpty()) return@LaunchedEffect
+        val pos = runCatching { Locate.current(ctx, maxAgeMs = 120_000L) }.getOrNull()
+            ?: return@LaunchedEffect
+        val best = line.stations
+            .filter { it.lat != 0.0 && it.lng != 0.0 }
+            .minByOrNull { Geo.meters(pos.lat, pos.lng, it.lat, it.lng) }
+            ?: return@LaunchedEffect
+        val d = Geo.meters(pos.lat, pos.lng, best.lat, best.lng)
+        if (d in 0.0..600.0) currentStation = best.name
+    }
+
+    LaunchedEffect(state.selectedLine, alertStation, state.minuteOfDay, alertMinutes) {
         val target = alertStation ?: return@LaunchedEffect
         if (alerted) return@LaunchedEffect
         val line = state.selectedLine ?: return@LaunchedEffect
@@ -103,23 +135,25 @@ fun MetroPage(
         val entry = state.times[st.si].orEmpty()
             .filter { selfIds.isEmpty() || it.lineId in selfIds }
         val peak = MetroTimetable.isPeak(state.minuteOfDay)
+        val limit = alertMinutes.coerceAtLeast(1)
         val soon = entry.any { t ->
-            MetroTimetable.twoArrivals(t.first, t.last, state.minuteOfDay, peak)
-                .firstOrNull() == "即将到达"
+            val first = MetroTimetable.twoArrivals(t.first, t.last, state.minuteOfDay, peak)
+                .firstOrNull() ?: return@any false
+            val m = minutesOf(first) ?: return@any false
+            m <= limit
         }
         if (soon) {
             alerted = true
             alertStation = null
-            com.enddream.tracing.data.AlertStore.set(
+            com.enddream.tracing.data.AlertStore.clear(
                 line.fullName,
-                if (state.reverse) 2 else 1,
-                null
+                if (state.reverse) 2 else 1
             )
             Notify.fire(
                 ctx,
                 ("metro|${line.fullName}|$target").hashCode(),
                 "${displayMetroLine(line.fullName)} 到站提醒",
-                "车辆即将到达 $target 站，请准备上下车"
+                "列车${limit}分钟内到达 $target 站，请准备上下车"
             )
         }
     }
@@ -148,7 +182,6 @@ fun MetroPage(
             when {
                 state.loading && mc == null -> CenteredProgress()
                 line != null -> Column(Modifier.fillMaxSize()) {
-                    val fl = vm.lineFirstLast(line)
                     val cityName = state.city?.cityname.orEmpty()
                     var metroFav by remember(cityName, line.fullName, state.reverse) {
                         mutableStateOf(false)
@@ -174,7 +207,6 @@ fun MetroPage(
                         onReverse = { vm.toggleDirection() },
                         lengthText = lengthText,
                         priceText = priceText,
-                        firstLast = fl,
                         onTimetable = { showTimetable = true },
                         isFav = metroFav,
                         onFav = {
@@ -236,20 +268,39 @@ fun MetroPage(
                             rows = rows,
                             alertStation = alertStation,
                             onAlert = { name ->
-                                alertStation = if (alertStation == name) null else name
-                                com.enddream.tracing.data.AlertStore.set(
-                                    state.selectedLine?.fullName.orEmpty(),
-                                    if (state.reverse) 2 else 1,
-                                    alertStation
-                                )
+                                val line2 = state.selectedLine?.fullName.orEmpty()
+                                val d2 = if (state.reverse) 2 else 1
+                                if (alertStation == name) {
+                                    alertStation = null
+                                    com.enddream.tracing.data.AlertStore.clear(line2, d2)
+                                } else if (alertNoAsk) {
+                                    alertStation = name
+                                    com.enddream.tracing.data.AlertStore.arm(
+                                        line2, d2, name, alertMinutes.coerceAtLeast(1)
+                                    )
+                                } else {
+                                    alertAsk = name
+                                }
                                 alerted = false
                                 onAskNotify()
                             },
                             modifier = Modifier.padding(vertical = 6.dp),
                             alertable = true,
                             alertLabel = "到站提醒",
+                            currentStation = currentStation,
+                            alertMinutes = com.enddream.tracing.data.AlertStore.minutes(
+                                state.selectedLine?.fullName.orEmpty(),
+                                if (state.reverse) 2 else 1
+                            ),
                             lineColor = line.color.toComposeColor(),
-                            onStationClick = { st -> detailStation = st }
+                            onStationClick = { st -> detailStation = st },
+                            onTransferClick = { tf ->
+                                val hit = state.lines.firstOrNull { line2 ->
+                                    displayMetroLine(line2.fullName) == tf.name ||
+                                        displayMetroLine(line2.name) == tf.name
+                                }
+                                if (hit != null) transferAsk = hit
+                            }
                         )
                         }
                     }
@@ -379,9 +430,64 @@ fun MetroPage(
         }
     }
 
+    alertAsk?.let { name ->
+        AlertMinutesDialog(
+            station = name,
+            defaultMinutes = alertMinutes,
+            onDismiss = { alertAsk = null },
+            onConfirm = { minutes, noAsk ->
+                val line2 = state.selectedLine?.fullName.orEmpty()
+                val d2 = if (state.reverse) 2 else 1
+                alertStation = name
+                alertMinutes = minutes
+                com.enddream.tracing.data.AlertStore.arm(line2, d2, name, minutes)
+                if (noAsk) {
+                    alertNoAsk = true
+                    scope.launch { Prefs.setAlertNoAsk(ctx, true) }
+                }
+                alerted = false
+                alertAsk = null
+            },
+            onCancelAlert = if (alertStation == name) {
+                {
+                    alertStation = null
+                    com.enddream.tracing.data.AlertStore.clear(
+                        state.selectedLine?.fullName.orEmpty(),
+                        if (state.reverse) 2 else 1
+                    )
+                }
+            } else null
+        )
+    }
+
+    transferAsk?.let { target ->
+        GlassDialog(
+            onDismissRequest = { transferAsk = null },
+            title = "切换线路",
+            buttons = {
+                GlassDialogButton("取消") { transferAsk = null }
+                Spacer(Modifier.width(8.dp))
+                GlassDialogButton("跳转") {
+                    vm.selectLine(target)
+                    transferAsk = null
+                }
+            }
+        ) {
+            Text(
+                "是否跳转至 ${displayMetroLine(target.fullName)}？",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextPrimary
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "将离开当前线路并打开该线路的站点详情",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMuted
+            )
+        }
+    }
+
     detailStation?.let { st ->
-        val entry = state.times[st.si].orEmpty()
-        val firstLast = com.enddream.tracing.data.MetroTimetable.firstLastOf(entry)
         GlassDialog(
             onDismissRequest = { detailStation = null },
             title = st.name,
@@ -428,13 +534,6 @@ fun MetroPage(
                                     )
                                 }
                             }
-                        }
-                    }
-                    if (firstLast != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TimeBadge(true, firstLast.first, 10)
-                            TimeBadge(false, firstLast.second, 10)
                         }
                     }
                 }
@@ -567,7 +666,6 @@ private fun SubHeader(
     onReverse: (() -> Unit)?,
     lengthText: String = "",
     priceText: String = "",
-    firstLast: Pair<String, String>? = null,
     onTimetable: (() -> Unit)? = null,
     isFav: Boolean = false,
     onFav: (() -> Unit)? = null,
@@ -621,7 +719,7 @@ private fun SubHeader(
                 }
             }
         }
-        if (lengthText.isNotBlank() || priceText.isNotBlank() || firstLast != null || onTimetable != null) {
+        if (lengthText.isNotBlank() || priceText.isNotBlank() || onTimetable != null) {
             Spacer(Modifier.height(SlotGap))
             Row(
                 Modifier.fillMaxWidth(),
@@ -650,17 +748,6 @@ private fun SubHeader(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-                if (firstLast != null) {
-                    TimeBadge(true, firstLast.first, 10)
-                    Spacer(Modifier.width(SlotGap))
-                    Box(
-                        Modifier.width(SlotW),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        TimeBadge(false, firstLast.second, 10)
-                    }
-                    Spacer(Modifier.width(SlotGap))
                 }
                 if (onTimetable != null) {
                     Pill("时刻表", Modifier.width(SlotW), onTimetable)

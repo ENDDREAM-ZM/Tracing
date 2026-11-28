@@ -49,8 +49,8 @@ import com.enddream.tracing.ui.CityStartScreen
 import com.enddream.tracing.ui.FavoritePage
 import com.enddream.tracing.ui.FavoriteViewModel
 import com.enddream.tracing.ui.MainScaffold
-import com.enddream.tracing.ui.MainTab
 import com.enddream.tracing.ui.MapNav
+import com.enddream.tracing.ui.MainTab
 import com.enddream.tracing.ui.MetroPage
 import com.enddream.tracing.ui.NavPage
 import com.enddream.tracing.ui.RouteScreen
@@ -161,14 +161,13 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
     var locateTick by remember { mutableStateOf(0) }
     var locateMaxAge by remember { mutableStateOf(60_000L) }
     var autoEnter by remember { mutableStateOf(true) }
-    var firstRun by remember { mutableStateOf(false) }
     var askPerm by remember { mutableStateOf(false) }
+    var legalAgreed by remember { mutableStateOf(false) }
     var prefsLoaded by remember { mutableStateOf(false) }
     var refreshSec by remember { mutableStateOf(10) }
     var floatBar by remember { mutableStateOf(true) }
     var notifyOn by remember { mutableStateOf(false) }
-    var amapAgree by remember { mutableStateOf(false) }
-    var amapAsked by remember { mutableStateOf(true) }
+    var alertDefault by remember { mutableStateOf(3) }
     var allCities by remember { mutableStateOf(emptyList<String>()) }
 
     val busVm: BusViewModel = viewModel()
@@ -247,10 +246,6 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
     LaunchedEffect(prefsLoaded) {
         if (!prefsLoaded) return@LaunchedEffect
         permGranted = Locate.granted(ctx)
-        if (firstRun && !entered) {
-            askPerm = true
-            locateTick++
-        }
     }
 
     LaunchedEffect(Unit) {
@@ -264,7 +259,6 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
             busVm.loadAll()
             locateTick++
         } else {
-            firstRun = true
             autoEnter = true
         }
         runCatching {
@@ -275,24 +269,26 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
         refreshSec = runCatching { Prefs.refreshSec(ctx) }.getOrDefault(10)
         floatBar = runCatching { Prefs.floatBar(ctx) }.getOrDefault(true)
         notifyOn = runCatching { Prefs.notifyEnabled(ctx) }.getOrDefault(false)
-        amapAgree = runCatching { Prefs.amapAgree(ctx) }.getOrDefault(false)
+        alertDefault = runCatching { Prefs.alertMinutes(ctx) }.getOrDefault(3)
+        legalAgreed = runCatching { Prefs.legalAgreed(ctx) }.getOrDefault(false)
         val amapDied = AmapLoc.wasInflight(ctx)
-        if (amapAgree && (amapDied || AmapLoc.isBroken(ctx))) {
-            amapAgree = false
-            runCatching { Prefs.setAmapAgree(ctx, false) }
-            AmapLoc.clearBroken(ctx)
-            toast("上次高德定位异常，已退回系统定位")
-        }
+        if (amapDied) AmapLoc.markBroken(ctx)
         AmapLoc.clearInflight(ctx)
-        amapAsked = runCatching { Prefs.amapAsked(ctx) }.getOrDefault(false)
-        if (amapAgree) runCatching { AmapLoc.init(ctx) }
         if (notifyOn) ensureNotifyPermission()
         prefsLoaded = true
     }
 
 
-    LaunchedEffect(locateTick, prefsLoaded) {
-        if (locateTick == 0 || !prefsLoaded) return@LaunchedEffect
+    LaunchedEffect(legalAgreed) {
+        if (legalAgreed) {
+            if (!AmapLoc.isBroken(ctx)) AmapLoc.init(ctx)
+            Locate.clearCache()
+            locateTick++
+        }
+    }
+
+    LaunchedEffect(locateTick, prefsLoaded, legalAgreed) {
+        if (locateTick == 0 || !prefsLoaded || !legalAgreed) return@LaunchedEffect
         permGranted = Locate.granted(ctx)
         if (!permGranted) {
             if (askPerm) {
@@ -367,44 +363,23 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
         }
     }
 
-    if (prefsLoaded && !amapAsked) {
-        com.enddream.tracing.ui.GlassDialog(
-            onDismissRequest = {},
-            title = "定位服务说明",
-            subtitle = "追迹使用高德定位 SDK 提供位置服务",
-            buttons = {
-                com.enddream.tracing.ui.GlassDialogButton("暂不使用") {
-                    amapAsked = true
-                    scope.launch { Prefs.setAmapAsked(ctx, true) }
-                }
-                Spacer(Modifier.width(8.dp))
-                com.enddream.tracing.ui.GlassDialogButton("同意并启用") {
-                    amapAgree = true
-                    amapAsked = true
-                    scope.launch {
-                        Prefs.setAmapAsked(ctx, true)
-                        Prefs.setAmapAgree(ctx, true)
-                        Locate.clearCache()
-                    }
-                    AmapLoc.init(ctx)
-                    locateTick++
-                }
+    if (!prefsLoaded) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+
+    if (!legalAgreed) {
+        BackHandler(enabled = false) {}
+        com.enddream.tracing.ui.LegalConsentScreen(
+            onAgree = {
+                legalAgreed = true
+                scope.launch { Prefs.setLegalAgreed(ctx, true) }
+            },
+            onDecline = {
+                runCatching { (ctx as? android.app.Activity)?.finish() }
             }
-        ) {
-            Column {
-                Text(
-                    "高德定位 SDK 会收集设备信息、网络信息与位置信息，用于快速定位和地址解析。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = com.enddream.tracing.ui.TextSecondary
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "不同意时追迹退回系统定位，功能仍可用但精度较低。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = com.enddream.tracing.ui.TextMuted
-                )
-            }
-        }
+        )
+        return
     }
 
     if (!entered) {
@@ -502,6 +477,12 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                         city = city,
                         refreshSec = refreshSec,
                         notifyOn = notifyOn,
+                        alertDefault = alertDefault,
+                        onAlertDefaultChange = { m ->
+                            alertDefault = m
+                            scope.launch { Prefs.setAlertMinutes(ctx, m) }
+                            metroVm.setAlertDefault(m)
+                        },
                         onPickCity = { openCityPage() },
                         onRefreshChange = { sec ->
                             refreshSec = sec
@@ -511,18 +492,6 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                             notifyOn = on
                             scope.launch { Prefs.setNotifyEnabled(ctx, on) }
                             if (on) ensureNotifyPermission()
-                        },
-                        amapAgree = amapAgree,
-                        onAmapChange = { on ->
-                            amapAgree = on
-                            scope.launch {
-                                Prefs.setAmapAgree(ctx, on)
-                                Locate.clearCache()
-                                if (on) AmapLoc.init(ctx)
-                            }
-                            if (on) {
-                                locateNow(maxAgeMs = 0L)
-                            }
                         },
                         themeMode = themeMode,
                         floatBar = floatBar,
@@ -572,6 +541,7 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
             to = s.to,
             refreshSec = refreshSec,
             notifyOn = notifyOn,
+            onAskNotify = { ensureNotifyPermission() },
             highlightStation = s.highlight.ifBlank { null },
             onNavigate = { lat, lng, name -> navigate(lat, lng, name) },
             onBack = { screen = Screen.Main }

@@ -40,14 +40,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.enddream.tracing.data.MetroTransfer
 import com.enddream.tracing.data.RailRow
 
-private val BellW = 44.dp
+private val BellW = 42.dp
 private val BarW = 26.dp
 private val CylW = 13.dp
 private val RailGap = 12.dp
 private val StationPad = 6.dp
 private val NameRowH = 26.dp
+
+
+internal fun minutesOf(text: String): Int? {
+    val t = text.trim()
+    if (t.isBlank()) return null
+    if (t.contains("即将") || t.contains("已到")) return 0
+    if (t.contains("小于")) return 1
+    val n = Regex("(\\d+)").find(t)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: return null
+    return if (t.contains("小时")) n * 60 else n
+}
 
 internal fun railColor(token: String): Color {
     val t = token.trim()
@@ -82,15 +93,22 @@ fun RailList(
     modifier: Modifier = Modifier,
     alertable: Boolean = true,
     alertLabel: String = "",
+    alertMinutes: Int = 0,
+    currentStation: String? = null,
     lineColor: Color? = null,
     highlightStation: String? = null,
     listState: LazyListState = rememberLazyListState(),
-    onStationClick: ((RailRow.Station) -> Unit)? = null
+    onStationClick: ((RailRow.Station) -> Unit)? = null,
+    onTransferClick: ((MetroTransfer) -> Unit)? = null
 ) {
     LazyColumn(
         modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(bottom = LocalBottomInset.current)
+        contentPadding = PaddingValues(
+            start = 10.dp,
+            end = 6.dp,
+            bottom = LocalBottomInset.current
+        )
     ) {
         items(rows.size, key = { i -> "rail-$i-${rows[i].key}" }) { i ->
             when (val r = rows[i]) {
@@ -99,9 +117,12 @@ fun RailList(
                     alerting = alertStation == r.name,
                     alertable = alertable,
                     alertLabel = alertLabel,
+                    alertMinutes = alertMinutes,
+                    current = currentStation != null && currentStation == r.name,
                     highlighted = highlightStation != null && highlightStation == r.name,
                     lineColor = lineColor,
                     onClick = onStationClick?.let { cb -> { cb(r) } },
+                    onTransferClick = onTransferClick,
                     onAlert = { onAlert(r.name) }
                 )
 
@@ -117,9 +138,12 @@ private fun StationLineRow(
     alerting: Boolean,
     alertable: Boolean,
     alertLabel: String,
+    alertMinutes: Int,
+    current: Boolean,
     highlighted: Boolean,
     lineColor: Color?,
     onClick: (() -> Unit)?,
+    onTransferClick: ((MetroTransfer) -> Unit)?,
     onAlert: () -> Unit
 ) {
     val ring = lineColor ?: MaterialTheme.colorScheme.primary
@@ -130,37 +154,6 @@ private fun StationLineRow(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.Top
     ) {
-        if (alertable) {
-            Column(
-                Modifier
-                    .width(BellW)
-                    .padding(vertical = StationPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                IconButton(onClick = onAlert, modifier = Modifier.size(22.dp)) {
-                    Icon(
-                        Icons.Filled.Notifications,
-                        contentDescription = "到站提醒",
-                        modifier = Modifier.size(14.dp),
-                        tint = if (alerting) MaterialTheme.colorScheme.primary
-                        else TextMuted.copy(alpha = 0.4f)
-                    )
-                }
-                if (alertLabel.isNotBlank()) {
-                    Text(
-                        alertLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
-                        color = if (alerting) MaterialTheme.colorScheme.primary else TextMuted,
-                        maxLines = 1
-                    )
-                }
-            }
-        } else {
-            Spacer(Modifier.width(BellW))
-        }
-
         Box(
             Modifier
                 .width(BarW)
@@ -221,11 +214,17 @@ private fun StationLineRow(
                         drawCircle(ring, r, Offset(cx, cy), style = Stroke(2.dp.toPx()))
                     }
                     .then(
-                        if (highlighted) Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
-                            .padding(horizontal = 8.dp)
-                        else Modifier
+                        when {
+                            highlighted -> Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp)
+                            current -> Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                                .padding(horizontal = 8.dp)
+                            else -> Modifier
+                        }
                     )
             ) {
                 Row(
@@ -234,7 +233,7 @@ private fun StationLineRow(
                 ) {
                     Text(
                         station.name,
-                        fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (highlighted || current) FontWeight.SemiBold else FontWeight.Normal,
                         color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -251,6 +250,11 @@ private fun StationLineRow(
                                 Modifier
                                     .padding(end = 4.dp)
                                     .background(railColor(tf.color), RoundedCornerShape(4.dp))
+                                    .then(
+                                        if (onTransferClick != null) {
+                                            Modifier.clickable { onTransferClick(tf) }
+                                        } else Modifier
+                                    )
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
@@ -302,6 +306,34 @@ private fun StationLineRow(
                 )
             }
         }
+
+        if (alertable) {
+            Column(
+                Modifier
+                    .width(BellW)
+                    .padding(vertical = StationPad),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                IconButton(onClick = onAlert, modifier = Modifier.size(24.dp)) {
+                    Icon(
+                        Icons.Filled.Notifications,
+                        contentDescription = "到站提醒",
+                        modifier = Modifier.size(15.dp),
+                        tint = if (alerting) MaterialTheme.colorScheme.primary
+                        else TextMuted.copy(alpha = 0.42f)
+                    )
+                }
+                if (alertLabel.isNotBlank()) {
+                    Text(
+                        if (alerting && alertMinutes > 0) "≤${alertMinutes}分" else alertLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        color = if (alerting) MaterialTheme.colorScheme.primary else TextMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -313,7 +345,6 @@ private fun VehicleLineRow(r: RailRow.Vehicle) {
             .height(24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(BellW))
         Box(
             Modifier
                 .width(BarW)

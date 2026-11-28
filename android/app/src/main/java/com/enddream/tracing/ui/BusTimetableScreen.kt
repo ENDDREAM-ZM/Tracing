@@ -1,6 +1,7 @@
 package com.enddream.tracing.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import com.enddream.tracing.AmapBus
 import com.enddream.tracing.data.RouteCache
+import com.enddream.tracing.data.api.AmapTransitApi
 import com.enddream.tracing.data.api.BusApi
 import com.enddream.tracing.data.api.DepartGroup
 import com.enddream.tracing.data.api.RouteDetail
@@ -51,7 +54,9 @@ fun BusTimetableScreen(
     var detail by remember(line, direction) { mutableStateOf<RouteDetail?>(null) }
     var groups by remember(line, direction) { mutableStateOf<List<DepartGroup>>(emptyList()) }
     var loading by remember(line, direction) { mutableStateOf(true) }
-    var amapLine by remember(line, direction) { mutableStateOf<AmapBus.Line?>(null) }
+    var amapSeg by remember(line, direction) {
+        mutableStateOf<AmapTransitApi.BusSegment?>(null)
+    }
     var amapTried by remember(line, direction) { mutableStateOf(false) }
 
     LaunchedEffect(city, line, direction) {
@@ -64,10 +69,16 @@ fun BusTimetableScreen(
         } else emptyList()
         groups = list
         loading = false
-        val from = d?.data?.firstOrNull()?.let { it.stationName.ifBlank { it.showName } }.orEmpty()
-        val to = d?.data?.lastOrNull()?.let { it.stationName.ifBlank { it.showName } }.orEmpty()
-        val hits = runCatching { AmapBus.search(ctx, city, line) }.getOrDefault(emptyList())
-        amapLine = hits.firstOrNull { AmapBus.matches(it, from, to) } ?: hits.firstOrNull()
+        val first0 = d?.data?.firstOrNull()
+        val last0 = d?.data?.lastOrNull()
+        if (first0 != null && last0 != null) {
+            val segs = runCatching {
+                AmapTransitApi().busSegments(
+                    first0.lon, first0.lat, last0.lon, last0.lat, reqNum = 10
+                )
+            }.getOrDefault(emptyList())
+            amapSeg = AmapTransitApi.pick(segs, line, first0.stationName.ifBlank { first0.showName })
+        }
         amapTried = true
     }
 
@@ -78,6 +89,9 @@ fun BusTimetableScreen(
     val last = detail?.endTime.orEmpty()
         .ifBlank { detail?.firstLast?.firstOrNull()?.last.orEmpty() }
     val nowMinute = remember { java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) } }
+    var openPalm by remember(groups) {
+        mutableStateOf(groups.indexOfFirst { it.isNow == 1 })
+    }
 
     Box(Modifier.fillMaxSize()) {
         GlassFrosted(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp)) {}
@@ -140,7 +154,7 @@ fun BusTimetableScreen(
                 }
             }
 
-            amapLine?.let { a ->
+            if (amapTried) {
                 Spacer(Modifier.height(10.dp))
                 GlassPanel(
                     modifier = Modifier
@@ -149,35 +163,29 @@ fun BusTimetableScreen(
                     shape = RoundedCornerShape(20.dp)
                 ) {
                     Column(Modifier.padding(14.dp)) {
+                        val a = amapSeg
+                        val groups = estimatedGroups(a)
+                        NoticeBar("发车时刻按固定发车间隔推算，仅供参考，请提前候车")
                         Text(
-                            "高德公交信息",
+                            "高德地图发车时刻表",
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted
+                            color = TextMuted,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TimeBadge(true, a.first.ifBlank { "—" }, 11)
-                            Spacer(Modifier.width(10.dp))
-                            TimeBadge(false, a.last.ifBlank { "—" }, 11)
-                            Spacer(Modifier.weight(1f))
+                        if (a == null) {
                             Text(
-                                listOfNotNull(
-                                    a.price.takeIf { it.isNotBlank() },
-                                    "${a.stationCount} 站".takeIf { a.stationCount > 0 }
-                                ).joinToString(" · "),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
+                                "高德未收录该线路",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
-                        }
-                        if (a.company.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
+                        } else if (groups.isEmpty()) {
                             Text(
-                                a.company,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
+                                "暂无时刻表",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
+                        } else {
+                            AmapHourGroups(groups, nowMinute)
                         }
                     }
                 }
@@ -197,51 +205,32 @@ fun BusTimetableScreen(
                         Text("正在获取时刻表…", color = TextMuted)
                     }
 
-                    groups.isEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
-                        item {
-                            Text(
-                                "该线路未提供发车时刻表，下列为全部站点",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextMuted,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp)
-                            )
-                        }
-                        itemsIndexed(detail?.data.orEmpty()) { i, st ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "${i + 1}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 11.sp,
-                                    color = TextMuted,
-                                    modifier = Modifier.width(24.dp)
-                                )
-                                Text(
-                                    st.stationName.ifBlank { st.showName },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextPrimary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        item { Spacer(Modifier.height(10.dp)) }
+                    groups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("该线路无发车时刻表", color = TextMuted)
                     }
 
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         item {
+                            NoticeBar(
+                                "时刻表基于历史数据统计，仅供参考，请提前候车",
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                            )
                             Text(
                                 "掌上公交发车时刻表",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextMuted,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
+                                modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp)
                             )
                         }
                         itemsIndexed(groups) { i, g ->
-                            DepartGroupRow(g, nowMinute, i == groups.lastIndex)
+                            DepartGroupRow(
+                                group = g,
+                                nowMinute = nowMinute,
+                                last = i == groups.lastIndex,
+                                expanded = oneRowOf(g) || i == openPalm,
+                                collapsible = !oneRowOf(g),
+                                onToggle = { openPalm = if (i == openPalm) -1 else i }
+                            )
                         }
                         item { Spacer(Modifier.height(10.dp)) }
                     }
@@ -251,8 +240,131 @@ fun BusTimetableScreen(
     }
 }
 
+private data class HourGroup(val label: String, val from: Int, val to: Int, val times: List<String>)
+
+private fun estimatedGroups(seg: AmapTransitApi.BusSegment?): List<HourGroup> {
+    if (seg == null) return emptyList()
+    val step = seg.intervalMinutes
+    if (step <= 0) return emptyList()
+    val start = clockMinutes(seg.firstAtBoard)
+    val end = clockMinutes(seg.lastAtBoard)
+    if (start < 0 || end < 0 || end <= start) return emptyList()
+    val bounds = listOf(
+        start to minOf(10 * 60, end),
+        10 * 60 to minOf(16 * 60, end),
+        16 * 60 to end
+    )
+    val out = ArrayList<HourGroup>(3)
+    bounds.forEach { (a, b) ->
+        if (b <= a) return@forEach
+        val times = ArrayList<String>()
+        var t = start + ((a - start).coerceAtLeast(0) / step) * step
+        if (t < a) t += step
+        while (t < b && times.size < 120) {
+            times.add(String.format(java.util.Locale.CHINA, "%02d:%02d", t / 60, t % 60))
+            t += step
+        }
+        if (times.isNotEmpty()) {
+            out.add(
+                HourGroup(
+                    label = String.format(java.util.Locale.CHINA, "%02d:%02d-%02d:%02d", a / 60, a % 60, b / 60, b % 60),
+                    from = a,
+                    to = b,
+                    times = times
+                )
+            )
+        }
+    }
+    return out
+}
+
 @Composable
-private fun DepartGroupRow(group: DepartGroup, nowMinute: Int, last: Boolean) {
+private fun AmapHourGroups(groups: List<HourGroup>, nowMinute: Int) {
+    var openIdx by remember(groups) {
+        mutableStateOf(groups.indexOfFirst { nowMinute >= it.from && nowMinute < it.to }.coerceAtLeast(0))
+    }
+    groups.forEachIndexed { i, g ->
+        val open = i == openIdx
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { openIdx = if (open) -1 else i }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    g.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = 12.sp,
+                    color = if (open) MaterialTheme.colorScheme.primary else TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (open) {
+                FlowTimes(g.times, nowMinute)
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoticeBar(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            Modifier
+                .size(13.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "!",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = androidx.compose.ui.graphics.Color.White
+            )
+        }
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+private const val ONE_ROW_TIMES = 5
+
+private fun oneRowOf(group: DepartGroup): Boolean =
+    group.times.count { it.time.isNotBlank() } <= ONE_ROW_TIMES
+
+@Composable
+private fun DepartGroupRow(
+    group: DepartGroup,
+    nowMinute: Int,
+    last: Boolean,
+    expanded: Boolean = true,
+    collapsible: Boolean = false,
+    onToggle: () -> Unit = {}
+) {
     val times = group.times.filter { it.time.isNotBlank() }
     if (times.isEmpty()) return
     val current = group.isNow == 1
@@ -260,6 +372,7 @@ private fun DepartGroupRow(group: DepartGroup, nowMinute: Int, last: Boolean) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .then(if (collapsible) Modifier.clickable { onToggle() } else Modifier)
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -290,8 +403,17 @@ private fun DepartGroupRow(group: DepartGroup, nowMinute: Int, last: Boolean) {
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.primary
             )
+            if (collapsible) {
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
-        FlowTimes(times.map { it.time }, nowMinute)
+        if (expanded) FlowTimes(times.map { it.time }, nowMinute)
         if (!last) {
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.HorizontalDivider(

@@ -199,6 +199,8 @@ class GlassOverlayEntry {
     var subtitle: String? by mutableStateOf(null)
     var buttons: @Composable () -> Unit by mutableStateOf({})
     var content: @Composable () -> Unit by mutableStateOf({})
+    var blurDp: Float by mutableStateOf(10f)
+    var tintAlpha: Float by mutableStateOf(0f)
 }
 
 class GlassOverlayState {
@@ -213,10 +215,13 @@ fun GlassDialog(
     onDismissRequest: () -> Unit,
     title: String? = null,
     subtitle: String? = null,
+    blurDp: Float = 10f,
+    tintAlpha: Float = 0f,
     buttons: @Composable () -> Unit,
     content: @Composable () -> Unit
 ) {
     val host = LocalGlassOverlay.current
+    val dark = LocalDark.current
     val entry = remember { GlassOverlayEntry() }
     SideEffect {
         entry.onDismiss = onDismissRequest
@@ -224,6 +229,8 @@ fun GlassDialog(
         entry.subtitle = subtitle
         entry.buttons = buttons
         entry.content = content
+        entry.blurDp = blurDp
+        entry.tintAlpha = if (tintAlpha > 0f) tintAlpha else if (dark) 0.56f else 0.58f
     }
     DisposableEffect(host, entry) {
         host.entry = entry
@@ -241,7 +248,7 @@ internal fun GlassOverlayLayer() {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (dark) 0.38f else 0.18f))
+            .background(Color.Black.copy(alpha = if (dark) 0.42f else 0.22f))
             .clickable(
                 interactionSource = noIndication,
                 indication = null,
@@ -263,9 +270,9 @@ internal fun GlassOverlayLayer() {
             backdrop = LocalOverlayBackdrop.current,
             shadow = true,
             blur = true,
-            blurRadius = 10.dp,
-            tint = if (dark) Color(0xFF16181B).copy(alpha = 0.56f)
-            else Color(0xFFFFFFFF).copy(alpha = 0.58f)
+            blurRadius = e.blurDp.dp,
+            tint = if (dark) Color(0xFF16181B).copy(alpha = e.tintAlpha)
+            else Color(0xFFFFFFFF).copy(alpha = e.tintAlpha)
         ) {
             Column(
                 Modifier

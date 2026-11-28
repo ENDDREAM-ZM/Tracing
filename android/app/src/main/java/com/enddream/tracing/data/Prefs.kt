@@ -31,13 +31,14 @@ object Prefs {
     private val KEY_FAV = stringPreferencesKey("favorites")
     private val KEY_REFRESH = intPreferencesKey("refresh_sec")
     private val KEY_NOTIFY = booleanPreferencesKey("notify_enabled")
+    private val KEY_ALERT_MIN = intPreferencesKey("alert_min")
+    private val KEY_ALERT_NOASK = booleanPreferencesKey("alert_noask")
+    private val KEY_LEGAL = booleanPreferencesKey("legal_agreed")
     private val KEY_THEME = stringPreferencesKey("theme_mode")
     private val KEY_FLOAT_BAR = booleanPreferencesKey("float_bar")
     private val KEY_METRO_NOTICE = booleanPreferencesKey("metro_notice_off")
     private val KEY_CITY_SET = booleanPreferencesKey("city_set")
     private val KEY_RT_ORIENT = stringPreferencesKey("rt_orientation")
-    private val KEY_AMAP_AGREE = booleanPreferencesKey("amap_agree")
-    private val KEY_AMAP_ASKED = booleanPreferencesKey("amap_asked")
 
     private val json = Json { ignoreUnknownKeys = true }
     private val favSerializer = ListSerializer(Favorite.serializer())
@@ -139,17 +140,24 @@ object Prefs {
         ctx.dataStore.edit { it[KEY_NOTIFY] = on }
     }
 
-    suspend fun amapAgree(ctx: Context): Boolean =
-        ctx.dataStore.data.first()[KEY_AMAP_AGREE] ?: false
+    suspend fun alertMinutes(ctx: Context): Int =
+        (ctx.dataStore.data.first()[KEY_ALERT_MIN] ?: 3).coerceIn(1, 60)
 
-    suspend fun setAmapAgree(ctx: Context, on: Boolean) {
-        ctx.dataStore.edit { it[KEY_AMAP_AGREE] = on }
+    suspend fun setAlertMinutes(ctx: Context, min: Int) {
+        ctx.dataStore.edit { it[KEY_ALERT_MIN] = min.coerceIn(1, 60) }
     }
 
-    suspend fun amapAsked(ctx: Context): Boolean =
-        ctx.dataStore.data.first()[KEY_AMAP_ASKED] ?: false
+    suspend fun legalAgreed(ctx: Context): Boolean =
+        ctx.dataStore.data.first()[KEY_LEGAL] ?: false
 
-    suspend fun setAmapAsked(ctx: Context, on: Boolean) {
-        ctx.dataStore.edit { it[KEY_AMAP_ASKED] = on }
+    suspend fun setLegalAgreed(ctx: Context, on: Boolean) {
+        ctx.dataStore.edit { it[KEY_LEGAL] = on }
+    }
+
+    suspend fun alertNoAsk(ctx: Context): Boolean =
+        ctx.dataStore.data.first()[KEY_ALERT_NOASK] ?: false
+
+    suspend fun setAlertNoAsk(ctx: Context, on: Boolean) {
+        ctx.dataStore.edit { it[KEY_ALERT_NOASK] = on }
     }
 }

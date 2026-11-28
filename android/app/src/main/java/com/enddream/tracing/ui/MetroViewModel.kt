@@ -43,7 +43,8 @@ data class MetroUiState(
     val linePriceMin: Double = 0.0,
     val noticeLoading: Boolean = false,
     val firstLastFallback: Map<String, Pair<String, String>> = emptyMap(),
-    val tick: Int = 0
+    val tick: Int = 0,
+    val alertDefault: Int = 3
 )
 
 class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
@@ -71,6 +72,10 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
     }
 
     var refreshSec: Int = 10
+
+    fun setAlertDefault(minutes: Int) {
+        _state.value = _state.value.copy(alertDefault = minutes.coerceIn(1, 60))
+    }
 
     private fun startTicker() {
         if (ticker != null) return

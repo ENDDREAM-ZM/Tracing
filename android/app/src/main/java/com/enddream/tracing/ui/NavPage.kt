@@ -67,22 +67,38 @@ fun NavPage(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "从当前位置开始步行导航（可切换模式）",
+                    "App 内步行导航，可切换出行方式",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
                 Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onLocate)
-                        .padding(vertical = 6.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "重新定位当前位置",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable(onClick = onLocate)
+                            .padding(vertical = 6.dp, horizontal = 2.dp)
                     )
+                    Spacer(Modifier.weight(1f))
+                    if (nearby.isNotEmpty()) {
+                        GlassChip(corner = 12.dp, onClick = {
+                            val first = nearby.first()
+                            onOpen(
+                                first.lat.toDoubleOrNull() ?: 0.0,
+                                first.lon.toDoubleOrNull() ?: 0.0,
+                                first.name
+                            )
+                        }) {
+                            Text(
+                                "导航到最近站点",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
