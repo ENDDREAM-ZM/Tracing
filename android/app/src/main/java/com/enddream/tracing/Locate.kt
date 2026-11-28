@@ -25,8 +25,7 @@ object Locate {
     suspend fun enabled(ctx: Context): Boolean {
         val now = System.currentTimeMillis()
         agreeCache?.let { (t, v) -> if (now - t < 10_000) return v }
-        val v = runCatching { Prefs.amapAgree(ctx) }.getOrDefault(false) &&
-            !AmapLoc.isBroken(ctx)
+        val v = !AmapLoc.isBroken(ctx)
         agreeCache = now to v
         return v
     }
@@ -71,8 +70,9 @@ object Locate {
     suspend fun candidates(ctx: Context, lat: Double, lng: Double): List<String> {
         val now = System.currentTimeMillis()
         cachedCity?.let { (t, v) -> if (now - t < 5 * 60 * 1000 && v.isNotEmpty()) return v }
-        val amap = if (enabled(ctx)) runCatching { AmapLoc.regeo(ctx, lat, lng) }.getOrNull() else null
-        val fromAmap = if (amap != null) cityList(amap) else emptyList()
+        val fromAmap = if (enabled(ctx)) {
+            runCatching { AmapLoc.fixAt(ctx, lat, lng) }.getOrNull()?.let { cityList(it) }.orEmpty()
+        } else emptyList()
         val r = if (fromAmap.isNotEmpty()) fromAmap else geocoderCandidates(ctx, lat, lng)
         if (r.isNotEmpty()) cachedCity = now to r
         return r

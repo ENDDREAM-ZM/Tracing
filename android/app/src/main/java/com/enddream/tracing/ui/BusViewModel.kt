@@ -421,9 +421,10 @@ class StationLinesViewModel(private val api: BusApi = BusApi()) : ViewModel() {
                     }
                 }.awaitAll().filter { it.first }.map { it.second }
             }
+            val sorted = com.enddream.tracing.data.LineSort.sort(res) { it.lineName }
             _state.value = StationLinesState(
                 station = station,
-                lines = res,
+                lines = sorted,
                 loading = false,
                 error = if (res.isEmpty()) "该站点暂无线路" else null
             )
@@ -442,7 +443,8 @@ data class RouteUiState(
     val lastName: String = "",
     val realtimeMsg: String = "",
     val direction: Int = 1,
-    val etas: Map<String, String> = emptyMap()
+    val etas: Map<String, String> = emptyMap(),
+    val alertRemain: Int? = null
 )
 
 class RouteViewModel(private val api: BusApi = BusApi()) : ViewModel() {
@@ -474,6 +476,34 @@ class RouteViewModel(private val api: BusApi = BusApi()) : ViewModel() {
                 )
             }
         }
+    }
+
+    fun pollAlert(city: String, line: String, direction: Int, station: String) {
+        viewModelScope.launch {
+            val d = _state.value.detail ?: RouteCache.cached(city, line, direction) ?: return@launch
+            val idx = d.data.indexOfFirst { it.stationName.ifBlank { it.showName } == station }
+            if (idx < 0) {
+                _state.value = _state.value.copy(alertRemain = null)
+                return@launch
+            }
+            val res = runCatching { api.realtime(city, line, direction, idx + 1) }.getOrNull()
+            if (res == null) return@launch
+            val here = res.listBuses.any { it.index == idx && it.statusType == "0" }
+            val tips = res.routeOnStationRTimeInfoList.mapNotNull { info ->
+                parseTipMinutes(info.busToStationTimeTips)
+            }
+            val min = if (here) 0 else tips.minOrNull()
+            _state.value = _state.value.copy(alertRemain = min)
+        }
+    }
+
+    private fun parseTipMinutes(tip: String?): Int? {
+        val t = tip?.trim().orEmpty()
+        if (t.isBlank()) return null
+        if (t.contains("到站") || t.contains("即将")) return 0
+        if (t.contains("小于")) return 1
+        val n = Regex("(\\d+)").find(t)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: return null
+        return if (t.contains("小时")) n * 60 else n
     }
 
     fun loadRealtime(city: String, line: String, direction: Int) {

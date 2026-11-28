@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.enddream.tracing.Notify
+import com.enddream.tracing.Locate
 import com.enddream.tracing.data.Prefs
 import com.enddream.tracing.data.RouteRows
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ fun RouteScreen(
     to: String,
     refreshSec: Int,
     notifyOn: Boolean,
+    onAskNotify: () -> Unit = {},
     highlightStation: String?,
     onNavigate: (Double, Double, String) -> Unit,
     onBack: () -> Unit,
@@ -66,6 +68,14 @@ fun RouteScreen(
         mutableStateOf(com.enddream.tracing.data.AlertStore.get(line, dir))
     }
     var alerted by remember { mutableStateOf(false) }
+    var hereStation by remember { mutableStateOf<String?>(null) }
+    var alertAsk by remember { mutableStateOf<String?>(null) }
+    var alertNoAsk by remember { mutableStateOf(false) }
+    var alertMinutes by remember(line, dir) {
+        mutableIntStateOf(
+            com.enddream.tracing.data.AlertStore.minutes(line, dir).takeIf { it > 0 } ?: 3
+        )
+    }
     var navStation by remember { mutableStateOf<com.enddream.tracing.data.RailRow.Station?>(null) }
     var picked by remember(city, line, dir) { mutableStateOf(highlightStation.orEmpty()) }
     var showTimetable by remember { mutableStateOf(false) }
@@ -78,6 +88,17 @@ fun RouteScreen(
         .map { it.stationName.ifBlank { it.showName } }
     val favFrom = stationNames.firstOrNull().orEmpty()
     val favTo = RouteRows.lastStation(state.detail).ifBlank { to }
+
+    LaunchedEffect(Unit) {
+        alertNoAsk = Prefs.alertNoAsk(ctx)
+        val armed = com.enddream.tracing.data.AlertStore.minutes(line, dir)
+        if (armed > 0) {
+            alertMinutes = armed
+        } else {
+            val dm = Prefs.alertMinutes(ctx)
+            if (dm > 0) alertMinutes = dm
+        }
+    }
 
     LaunchedEffect(city, line, dir) {
         isFav = Prefs.isFavorite(ctx, city, line, dir, "bus")
@@ -92,6 +113,19 @@ fun RouteScreen(
         }
     }
 
+    LaunchedEffect(state.detail, line, dir) {
+        val d = state.detail ?: return@LaunchedEffect
+        hereStation = null
+        val pos = runCatching { Locate.current(ctx, maxAgeMs = 120_000L) }.getOrNull()
+            ?: return@LaunchedEffect
+        val stations = d.data.filter { it.lat != 0.0 && it.lon != 0.0 }
+        val best = stations.minByOrNull {
+            com.enddream.tracing.data.Geo.meters(pos.lat, pos.lng, it.lat, it.lon)
+        } ?: return@LaunchedEffect
+        val dist = com.enddream.tracing.data.Geo.meters(pos.lat, pos.lng, best.lat, best.lon)
+        if (dist in 0.0..300.0) hereStation = best.stationName.ifBlank { best.showName }
+    }
+
     LaunchedEffect(highlightStation, state.detail, state.buses) {
         val target = picked.ifBlank { highlightStation } ?: return@LaunchedEffect
         if (state.detail == null) return@LaunchedEffect
@@ -102,19 +136,29 @@ fun RouteScreen(
         if (idx >= 0) listState.animateScrollToItem(idx)
     }
 
-    LaunchedEffect(state.arrived, state.upcoming, alertStation, notifyOn) {
+    LaunchedEffect(alertStation, notifyOn, refreshSec) {
+        val target = alertStation ?: return@LaunchedEffect
+        if (!notifyOn) return@LaunchedEffect
+        while (true) {
+            vm.pollAlert(city, line, dir, target)
+            kotlinx.coroutines.delay(refreshSec.coerceAtLeast(5) * 1000L)
+        }
+    }
+
+    LaunchedEffect(state.alertRemain, alertStation, notifyOn, alertMinutes) {
         val target = alertStation ?: return@LaunchedEffect
         if (!notifyOn) return@LaunchedEffect
         if (alerted) return@LaunchedEffect
-        if (target in state.arrived || target in state.upcoming) {
+        val remain = state.alertRemain ?: return@LaunchedEffect
+        if (remain <= alertMinutes.coerceAtLeast(1)) {
             alerted = true
             alertStation = null
-            com.enddream.tracing.data.AlertStore.set(line, dir, null)
+            com.enddream.tracing.data.AlertStore.clear(line, dir)
             Notify.fire(
                 ctx,
                 ("$line|$target").hashCode(),
                 "${displayLine(line)} 到站提醒",
-                "车辆即将到达 $target 站，请准备上下车"
+                "车辆${alertMinutes}分钟内到达 $target 站，请准备上下车"
             )
         }
     }
@@ -309,12 +353,24 @@ fun RouteScreen(
                                 rows = rows,
                                 alertStation = alertStation,
                                 onAlert = { name ->
-                                    alertStation = if (alertStation == name) null else name
-                                    com.enddream.tracing.data.AlertStore.set(line, dir, alertStation)
+                                    if (alertStation == name) {
+                                        alertStation = null
+                                        com.enddream.tracing.data.AlertStore.clear(line, dir)
+                                    } else if (alertNoAsk) {
+                                        alertStation = name
+                                        com.enddream.tracing.data.AlertStore.arm(
+                                            line, dir, name, alertMinutes.coerceAtLeast(1)
+                                        )
+                                    } else {
+                                        alertAsk = name
+                                    }
                                     alerted = false
+                                    onAskNotify()
                                 },
                                 modifier = Modifier.padding(vertical = 6.dp),
                                 alertLabel = "到站提醒",
+                                currentStation = hereStation,
+                                alertMinutes = alertMinutes,
                                 highlightStation = picked.ifBlank { highlightStation },
                                 listState = listState,
                                 onStationClick = { st ->
@@ -327,6 +383,31 @@ fun RouteScreen(
                     }
                 }
             }
+        }
+
+        alertAsk?.let { name ->
+            AlertMinutesDialog(
+                station = name,
+                defaultMinutes = alertMinutes,
+                onDismiss = { alertAsk = null },
+                onConfirm = { minutes, noAsk ->
+                    alertStation = name
+                    alertMinutes = minutes
+                    com.enddream.tracing.data.AlertStore.arm(line, dir, name, minutes)
+                    if (noAsk) {
+                        alertNoAsk = true
+                        scope.launch { Prefs.setAlertNoAsk(ctx, true) }
+                    }
+                    alerted = false
+                    alertAsk = null
+                },
+                onCancelAlert = if (alertStation == name) {
+                    {
+                        alertStation = null
+                        com.enddream.tracing.data.AlertStore.clear(line, dir)
+                    }
+                } else null
+            )
         }
 
         navStation?.let { st ->

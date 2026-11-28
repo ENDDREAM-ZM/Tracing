@@ -63,8 +63,9 @@ class BusApi {
         )
         val r = runCatching { decode<LineSearchResponse>(raw) }.getOrNull()
         val list = r?.let { if (it.buslines.isNotEmpty()) it.buslines else it.data } ?: emptyList()
-        return list.distinctBy { "${it.lineName}|${it.upperOrDown}" }
-            .sortedWith(compareBy({ it.lineName.take(1).toIntOrNull() ?: 9999 }, { it.lineName }))
+        return com.enddream.tracing.data.LineSort.sort(
+            list.distinctBy { "${it.lineName}|${it.upperOrDown}" }
+        ) { it.lineName }
     }
 
     suspend fun searchLine(cityName: String, keyword: String): List<BusLine> {

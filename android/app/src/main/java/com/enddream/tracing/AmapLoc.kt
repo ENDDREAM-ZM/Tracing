@@ -144,27 +144,6 @@ object AmapLoc {
         return made
     }
 
-    private suspend fun geoClientOf(ctx: Context): AMapLocationClient? {
-        var made: AMapLocationClient? = null
-        withContext(Dispatchers.Main.immediate) {
-            made = runCatching {
-                AMapLocationClient(Looper.getMainLooper(), ctx.applicationContext).also { c ->
-                    c.setReGeoLocationCallback { loc ->
-                        val cont = pending ?: return@setReGeoLocationCallback
-                        if (!cont.isActive) return@setReGeoLocationCallback
-                        val fix = if (loc != null && loc.errorCode == 0) {
-                            runCatching { fixOf(loc) }.getOrNull()
-                        } else {
-                            null
-                        }
-                        cont.resume(fix)
-                    }
-                }
-            }.getOrNull()
-        }
-        return made
-    }
-
     suspend fun once(ctx: Context, timeoutMs: Long = 8000L): Fix? = lock.withLock {
         markInflight(ctx)
         init(ctx)
@@ -187,32 +166,24 @@ object AmapLoc {
             client.onDestroy()
         }
         clearInflight(ctx)
+        if (fix != null) remember(fix)
         fix
     }
 
-    suspend fun regeo(ctx: Context, lat: Double, lng: Double, timeoutMs: Long = 6000L): Fix? =
-        lock.withLock {
-            markInflight(ctx)
-            init(ctx)
-            val client = geoClientOf(ctx)
-            if (client == null) return@withLock null
-            val fix = withTimeoutOrNull(timeoutMs) {
-                suspendCancellableCoroutine<Fix?> { cont ->
-                    pending = cont
-                    post {
-                        val seed = Location("amap").apply {
-                            latitude = lat
-                            longitude = lng
-                        }
-                        client.getReGeoLocation(AMapLocation(seed))
-                    }
-                }
-            }
-            pending = null
-            post { client.onDestroy() }
-            clearInflight(ctx)
-            fix
+    private var lastKnown: Pair<Long, Fix>? = null
+
+    fun remember(fix: Fix) {
+        lastKnown = System.currentTimeMillis() to fix
+    }
+
+    fun fixAt(ctx: Context, lat: Double, lng: Double): Fix? {
+        val cached = lastKnown?.second
+        if (cached != null) {
+            val d = distance(lat, lng, cached.lat, cached.lng)
+            if (d in 0f..1500f) return cached
         }
+        return null
+    }
 
     fun toGcj02(ctx: Context, lat: Double, lng: Double): Pair<Double, Double> {
         if (lat == 0.0 || lng == 0.0) return lat to lng
