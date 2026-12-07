@@ -1,75 +1,97 @@
-# 追迹 - Tracing
+<h1 align="center">追迹 · Tracing</h1>
 
-公交/地铁线路查询 APP，支持展示实时公交/地铁
+<p align="center">
+  <strong>公交与地铁，一屏掌握</strong>
+</p>
 
-## Introduction
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square" alt="最低 Android 9" />
+  <img src="https://img.shields.io/badge/targetSdk-36-64748B?style=flat-square" alt="targetSdk 36" />
+  <img src="https://img.shields.io/badge/Kotlin-2.3-7F52FF?style=flat-square" alt="Kotlin 2.3" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-2563EB?style=flat-square" alt="Apache-2.0 许可证" /></a>
+</p>
 
-追迹把公交实时到站、地铁线网与首末班、线路收藏、步行导航整合在一个 APP 里
+<p align="center">
+  <a href="https://github.com/ENDDREAM-ZM/Tracing/releases"><strong>下载与更新</strong></a> ·
+  <a href="https://github.com/ENDDREAM-ZM/Tracing/issues">问题反馈</a>
+</p>
 
-- 公交：附近站点、经过线路、实时车辆与路段畅通度、到站提醒、时刻表
-- 地铁：城市线网、方向切换、每站两班到达时间、换乘线路、时刻表、运营公告
-- 收藏：公交与地铁按方向分别收藏
-- 导航：调用已安装的高德地图、百度地图、腾讯地图、Google 地图进行导航，检测到多个时由系统选择器选择
+---
 
-包名 :  `com.enddream.tracing`
+追迹把公交实时到站、地铁线网与首末班、线路收藏、步行导航整合在一个应用里。
 
-## Supported Versions
+> [!IMPORTANT]
+> 公交与地铁数据来自掌上公交、高德地图的公开接口，非官方授权数据，到站时间与时刻表仅供参考，实际以运营方为准
 
-- Android 9 及以上（minSdk 28）
-- targetSdk 36
+## 功能一览
 
-## Download
+| 方向 | 说明 |
+| :--- | :--- |
+| **公交** | 附近站点、经过线路、实时车辆与路段畅通度、预计到站、到站提醒、首末班、发车时刻表 |
+| **地铁** | 城市线网、方向切换、每站两班到达时间、换乘线路、全程与票价、时刻表、运营公告 |
+| **收藏** | 公交与地铁按方向分别收藏，同类超过 3 条按城市折叠 |
+| **搜索** | 按线路号、站点名查询，支持跨城市 |
 
-见 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases)
+## 使用教程
 
-## Build
+1. 安装 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases)里的apk文件。
+2. 首次启动选择城市，定位可用时会自动选中当前城市。
+3. 首页查看附近公交与地铁站点，点进线路查看实时到站与时刻表。
+4. 需要提醒的站点设置到站提醒，提前 1、3、5 分或自定义分钟数。
+5. 常用线路收藏后，在收藏页按公交与地铁分组查看。
+
+城市选择页只在首次启动出现，之后可从设置或顶栏入口重新打开。
+
+## 兼容性
+
+- 系统：Android 9 及以上
+- 需要定位权限，拒绝授予时附近站点不可用，线路查询、时刻表、收藏不受影响
+
+## 开发与构建
+
+需要 Android SDK 36 与 JDK 17。
 
 ```bash
 cd android
 ./gradlew :app:assembleRelease
 ```
 
-需要 Android SDK 36 与 JDK 17。签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
+产物位于 `app/build/outputs/apk/release/app-release.apk`。签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
 
-自行构建需要在高德开放平台申请定位 SDK 的 Key，并写进 `android/keystore.properties`：
+定位需要在高德开放平台申请 SDK Key，并写进 `android/keystore.properties`：
 
 ```properties
 amapKey=你的Key
 ```
 
-没有配置时构建仍可通过，但高德定位不可用（会回退系统定位）
+缺少该 Key 时构建仍可通过，但高德定位不可用，会回退系统定位。
 
-## Credits
+## 隐私
+
+位置信息由高德定位 SDK 提供，同意《隐私政策》后启用；定位异常时自动改用系统定位。应用不上传任何个人数据，只向数据源请求线路、站点与到站信息。
+
+## 法律
+
+- [用户协议](https://enddream-zm.github.io/legal/tracing/terms)
+- [隐私政策](https://enddream-zm.github.io/legal/tracing/privacy)
+
+## 致谢与许可证
 
 数据来源：
 
 - 掌上公交：公交线路、站点、实时车辆、发车时刻表，地铁城市表
 - 高德地图：地铁线网、换乘线路、全程里程、票价与运营公告；公交首末班、票价与发车间隔
 - 高德定位 SDK：定位、坐标转换与地址识别
-- 已安装的地图应用：通过系统选择器跳转导航
 
-开放源代码许可：
+开源组件：
 
-- [高德 SDK](https://lbs.amap.com/)（高德地图开放平台授权）：定位
-- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（Apache-2.0）：液态玻璃模糊、高光与阴影
-- [Jetpack Compose](https://developer.android.com/jetpack/compose)（Apache-2.0）：界面框架，含 Material 3
-- [Material Icons](https://fonts.google.com/icons)（Apache-2.0）：界面图标
-- [AndroidX](https://developer.android.com/jetpack/androidx)（Apache-2.0）：Core、Activity、Lifecycle、DataStore
-- [Kotlin](https://kotlinlang.org)（Apache-2.0）：开发语言与标准库
-- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines)（Apache-2.0）：协程
-- [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)（Apache-2.0）：JSON 解析
-- [OkHttp](https://square.github.io/okhttp)（Apache-2.0）：网络请求
-- [Okio](https://square.github.io/okio)（Apache-2.0）：I/O 库
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：液态玻璃模糊、高光与阴影
+- [Miuix](https://github.com/compose-miuix-ui/miuix)：界面组件
+- [Jetpack Compose](https://developer.android.com/jetpack/compose)：界面框架，含 Material 3
+- [AndroidX](https://developer.android.com/jetpack/androidx)：Core、Activity、Lifecycle、DataStore
+- [Kotlin](https://kotlinlang.org)：开发语言与标准库
+- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines)：协程
+- [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)：JSON 解析
+- [OkHttp](https://square.github.io/okhttp) / [Okio](https://square.github.io/okio)：网络与 I/O
 
-## Privacy
-
-位置信息由高德定位 SDK 提供，同意《隐私政策》后启用；定位异常时自动改用系统定位。拒绝授予定位权限时，附近站点等位置功能不可用，线路查询、时刻表、收藏等功能不受影响。
-
-## Legal
-
-- [用户协议](https://enddream-zm.github.io/legal/tracing/terms)
-- [隐私政策](https://enddream-zm.github.io/legal/tracing/privacy)
-
-## License
-
-[MIT](LICENSE)
+本项目以 **Apache License 2.0** 发布，详见 [LICENSE](LICENSE)。
