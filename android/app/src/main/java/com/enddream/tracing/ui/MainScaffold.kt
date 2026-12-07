@@ -29,6 +29,11 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -47,6 +52,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     BUS("公交", Icons.Filled.Place),
@@ -67,14 +74,18 @@ fun MainScaffold(
     city: String,
     onPickCity: () -> Unit,
     floatBar: Boolean,
+    liquidGlass: Boolean = false,
+    barBlur: Boolean = true,
     topSlot: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val sysTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val sysBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backdrop = LocalBarBackdrop.current
+    val miuixBackdrop = if (isMiuix) rememberLayerBackdrop() else null
     val density = LocalDensity.current
     val dark = LocalDark.current
+    val miuix = isMiuix
     val scheme = MaterialTheme.colorScheme
 
     var barH by remember { mutableStateOf(TopBarHeight) }
@@ -82,13 +93,10 @@ fun MainScaffold(
     val bottomInset: Dp = if (floatBar) BarHeight + 12.dp + sysBottom else BarHeight + sysBottom
 
     Box(Modifier.fillMaxSize()) {
-        val contentModifier = if (backdrop != null) {
-            Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop)
-        } else {
-            Modifier.fillMaxSize()
-        }
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+            .then(if (miuixBackdrop != null) Modifier.miuixLayerBackdrop(miuixBackdrop) else Modifier)
         CompositionLocalProvider(
             LocalTopInset provides topInset,
             LocalBottomInset provides bottomInset
@@ -97,7 +105,7 @@ fun MainScaffold(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .drawBehind { paintBackdrop(dark, scheme) }
+                        .drawBehind { paintBackdrop(dark, scheme, miuix) }
                 )
                 Box(
                     Modifier
@@ -128,7 +136,8 @@ fun MainScaffold(
             modifier = Modifier
                 .padding(top = sysTop + TopBarGap)
                 .padding(horizontal = 12.dp)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            blur = barBlur
         ) {
             Column(
                 Modifier
@@ -180,98 +189,60 @@ fun MainScaffold(
             }
         }
 
-        if (floatBar) {
-            GlassBar(
+        if (isMiuix) {
+            if (floatBar) {
+                MiuixBottomBar(
+                    tab = tab,
+                    onTabChange = onTabChange,
+                    floating = true,
+                    blur = barBlur,
+                    liquid = liquidGlass,
+                    backdrop = miuixBackdrop,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 14.dp, end = 14.dp, bottom = sysBottom + 10.dp)
+                        .fillMaxWidth()
+                        .height(64.dp)
+                )
+            } else {
+                MiuixBottomBar(
+                    tab = tab,
+                    onTabChange = onTabChange,
+                    floating = false,
+                    blur = barBlur,
+                    liquid = liquidGlass,
+                    backdrop = miuixBackdrop,
+                    bottomInset = sysBottom,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(BarHeight + sysBottom)
+                )
+            }
+        } else if (floatBar) {
+            MaterialBottomBar(
+                tab = tab,
+                onTabChange = onTabChange,
+                floating = true,
+                blur = barBlur,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 14.dp, end = 14.dp, bottom = sysBottom + 12.dp)
+                    .padding(start = 14.dp, end = 14.dp, bottom = sysBottom + 10.dp)
                     .fillMaxWidth()
                     .height(BarHeight)
-            ) {
-                BarTabs(tab, onTabChange)
-            }
+            )
         } else {
-            GlassBar(
+            MaterialBottomBar(
+                tab = tab,
+                onTabChange = onTabChange,
+                floating = false,
+                blur = barBlur,
+                bottomInset = sysBottom,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(BarHeight + sysBottom),
-                shape = RoundedCornerShape(0.dp),
-                shadow = false
-            ) {
-                Column(Modifier.fillMaxSize().padding(bottom = sysBottom)) {
-                    Box(Modifier.fillMaxWidth().height(BarHeight)) {
-                        BarTabs(tab, onTabChange)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BarTabs(tab: MainTab, onTabChange: (MainTab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        MainTab.entries.forEach { item ->
-            TabItem(
-                item = item,
-                selected = item == tab,
-                onClick = { onTabChange(item) },
-                modifier = Modifier.weight(1f)
+                    .height(BarHeight + sysBottom)
             )
         }
-    }
-}
-
-@Composable
-private fun TabItem(
-    item: MainTab,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val active = MaterialTheme.colorScheme.primary
-    val idle = TextMuted
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            Modifier
-                .background(
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    else Color.Transparent,
-                    shape = RoundedCornerShape(13.dp)
-                )
-                .padding(horizontal = 10.dp, vertical = 3.dp)
-        ) {
-            Icon(
-                item.icon,
-                contentDescription = item.label,
-                modifier = Modifier.size(16.dp),
-                tint = if (selected) active else idle
-            )
-        }
-        Spacer(Modifier.height(3.dp))
-        Text(
-            item.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) active else idle,
-            maxLines = 1
-        )
     }
 }

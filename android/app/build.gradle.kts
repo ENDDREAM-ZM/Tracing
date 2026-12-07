@@ -14,15 +14,15 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.enddream.tracing"
-    compileSdk = 36
-    buildToolsVersion = "36.0.0"
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.enddream.tracing"
         minSdk = 28
         targetSdk = 36
-        versionCode = 325
-        versionName = "1.5.3"
+        versionCode = 330
+        versionName = "1.6.0"
         vectorDrawables.useSupportLibrary = true
         manifestPlaceholders["amapKey"] =
             keystoreProps.getProperty("amapKey") ?: "00000000000000000000000000000000"
@@ -99,6 +99,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("io.github.kyant0:backdrop:1.0.6")
+    implementation("io.github.kyant0:backdrop:2.0.0")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.3")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.3")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.3")
     implementation(files("libs/amap-location-11.3.101.jar"))
 }

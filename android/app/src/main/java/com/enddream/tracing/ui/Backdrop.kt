@@ -24,7 +24,11 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-internal fun DrawScope.paintBackdrop(dark: Boolean, scheme: ColorScheme) {
+internal fun DrawScope.paintBackdrop(dark: Boolean, scheme: ColorScheme, flat: Boolean = false) {
+    if (flat) {
+        drawRect(scheme.background)
+        return
+    }
     val top = if (dark) Color(0xFF1C1E21) else Color(0xFFF4F5F7)
     val bottom = if (dark) Color(0xFF121316) else Color(0xFFE8EAEC)
     drawRect(Brush.verticalGradient(listOf(top, bottom)))
@@ -53,6 +57,7 @@ private class WindowBackdrop(
 @Composable
 fun BackdropHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val dark = LocalDark.current
+    val miuix = isMiuix
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val height = LocalConfiguration.current.screenHeightDp
@@ -73,7 +78,7 @@ fun BackdropHost(modifier: Modifier = Modifier, content: @Composable () -> Unit)
         Box(
             modifier
                 .fillMaxSize()
-                .drawBehind { paintBackdrop(dark, scheme) }
+                .drawBehind { paintBackdrop(dark, scheme, miuix) }
         ) {
             Box(Modifier.fillMaxSize().layerBackdrop(overlayBackdrop)) {
                 content()

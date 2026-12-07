@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -81,15 +82,17 @@ fun AlertMinutesDialog(
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
-                        .width(76.dp)
-                        .background(glassTint(), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .width(46.dp)
+                        .background(glassTint(), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 6.dp, vertical = 5.dp)
                 ) {
                     if (value.text.isEmpty()) {
                         Text(
                             "3",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextMuted.copy(alpha = 0.6f)
+                            color = TextMuted.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     BasicTextField(
@@ -101,7 +104,8 @@ fun AlertMinutesDialog(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = TextPrimary,
-                            fontSize = 15.sp
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -117,7 +121,7 @@ fun AlertMinutesDialog(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 2, 3, 5, 8).forEach { m ->
+                listOf(1, 3, 5).forEach { m ->
                     GlassChip(
                         corner = 9.dp,
                         selected = minutes == m,

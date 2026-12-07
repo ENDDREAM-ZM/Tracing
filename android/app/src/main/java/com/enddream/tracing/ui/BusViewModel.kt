@@ -3,6 +3,7 @@ package com.enddream.tracing.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enddream.tracing.data.Favorite
+import com.enddream.tracing.data.LineSort
 import com.enddream.tracing.data.RouteCache
 import com.enddream.tracing.data.RouteRows
 import com.enddream.tracing.data.api.BusApi
@@ -137,7 +138,10 @@ class BusViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         nearbyJob = viewModelScope.launch {
             _state.value = _state.value.copy(loadingNearby = true)
             val res = runCatching { api.nearby(city, lng, lat) }.getOrDefault(emptyList())
-            val top = res.filter { it.dis <= 2000 }.take(3)
+            val top = res
+                .filter { it.dis <= 2000 }
+                .filter { !it.name.contains("地铁") }
+                .take(3)
             _state.value = _state.value.copy(
                 loadingNearby = false,
                 refreshing = false,
@@ -256,7 +260,7 @@ class BusViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         val raw = runCatching { api.linesByStation(city, station.name, lng, lat) }
             .getOrDefault(emptyList())
             .distinctBy { "${it.lineName}|${it.upperOrDown}" }
-        val valid = pickValid(raw, station.name, lng, lat)
+        val valid = LineSort.sort(pickValid(raw, station.name, lng, lat)) { it.lineName }
         val cards = valid.map { ln ->
             val dir = ln.upperOrDown.toIntOrNull() ?: 1
             val e = ends["${ln.lineName}|$dir"]
@@ -294,7 +298,8 @@ class BusViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         lat: Double
     ): List<BusLine> = coroutineScope {
         val sem = Semaphore(4)
-        val checks = candidates.take(10).map { ln ->
+        val busOnly = candidates.filter { !it.lineName.contains("地铁") }
+        val checks = busOnly.take(10).map { ln ->
             async {
                 sem.withPermit {
                     val dir = ln.upperOrDown.toIntOrNull() ?: 1

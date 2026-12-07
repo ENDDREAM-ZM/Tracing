@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +55,41 @@ fun TimeBadge(first: Boolean, value: String, fontSize: Int = 10) {
 }
 
 @Composable
+fun HeaderAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconTint: Color = Color.Unspecified
+) {
+    GlassChip(modifier = modifier, corner = 12.dp, onClick = onClick) {
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = if (iconTint == Color.Unspecified) MaterialTheme.colorScheme.primary else iconTint
+                    )
+                    Spacer(Modifier.width(3.dp))
+                }
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun FavButton(
     fav: Boolean,
     onClick: () -> Unit,
@@ -62,24 +98,26 @@ fun FavButton(
 ) {
     if (showLabel) {
         GlassChip(modifier = modifier, corner = 12.dp, onClick = onClick) {
-            Row(
-                Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+            Box(
+                Modifier.padding(vertical = 5.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "收藏",
-                    modifier = Modifier.size(15.dp),
-                    tint = if (fav) FavRed else TextMuted.copy(alpha = 0.65f)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    "收藏",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontSize = 11.sp,
-                    color = if (fav) FavRed else TextSecondary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "收藏",
+                        modifier = Modifier.size(13.dp),
+                        tint = if (fav) FavRed else TextMuted.copy(alpha = 0.65f)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        "收藏",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 11.sp,
+                        color = if (fav) FavRed else TextSecondary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     } else {

@@ -1,8 +1,6 @@
 package com.enddream.tracing.ui
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +26,7 @@ const val TERMS_URL = "https://enddream-zm.github.io/legal/tracing/terms"
 const val PRIVACY_URL = "https://enddream-zm.github.io/legal/tracing/privacy"
 
 fun openUrl(ctx: Context, url: String) {
-    runCatching {
-        ctx.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
+    ExternalApp.openUrl(ctx, url)
 }
 
 @Composable

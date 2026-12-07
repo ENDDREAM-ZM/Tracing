@@ -73,7 +73,11 @@ private val DarkScheme: ColorScheme = darkColorScheme(
 )
 
 @Composable
-fun TracingTheme(mode: String = "auto", content: @Composable () -> Unit) {
+fun TracingTheme(
+    mode: String = "auto",
+    style: UiStyle = UiStyle.MATERIAL,
+    content: @Composable () -> Unit
+) {
     val dark = when (mode) {
         "light" -> false
         "dark" -> true
@@ -96,9 +100,22 @@ fun TracingTheme(mode: String = "auto", content: @Composable () -> Unit) {
             window.navigationBarColor = Color.Transparent.toArgb()
         }
     }
-    CompositionLocalProvider(LocalDark provides dark) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else light) {
-            BackdropHost { content() }
+    CompositionLocalProvider(LocalDark provides dark, LocalUiStyle provides style) {
+        if (style == UiStyle.MIUIX) {
+            val colors = miuixColors(dark)
+            val styles = remember { top.yukonga.miuix.kmp.theme.defaultTextStyles() }
+            top.yukonga.miuix.kmp.theme.MiuixTheme(colors = colors, textStyles = styles) {
+                MaterialTheme(
+                    colorScheme = miuixMaterialScheme(colors, dark),
+                    typography = miuixTypography(styles)
+                ) {
+                    BackdropHost { content() }
+                }
+            }
+        } else {
+            MaterialTheme(colorScheme = if (dark) DarkScheme else light) {
+                BackdropHost { content() }
+            }
         }
     }
 }

@@ -185,7 +185,7 @@ private fun DirectionTab(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val fg = if (selected) MaterialTheme.colorScheme.primary else TextSecondary
+    val fg = chipContentColor(selected)
     GlassChip(corner = 12.dp, selected = selected, onClick = onClick) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 9.dp),

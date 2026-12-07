@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 fun NavPage(
     city: String,
     nearby: List<com.enddream.tracing.data.api.NearbyStation>,
+    metroNearby: List<NearbyMetro>,
     onOpen: (Double, Double, String) -> Unit,
     onLocate: () -> Unit,
     modifier: Modifier = Modifier
@@ -59,28 +60,23 @@ fun NavPage(
                         color = TextPrimary,
                         modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        "步行",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "App 内步行导航，可切换出行方式",
+                    "将跳转地图软件，默认使用步行方式进行导航",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "重新定位当前位置",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable(onClick = onLocate)
-                            .padding(vertical = 6.dp, horizontal = 2.dp)
-                    )
+                    GlassChip(corner = 12.dp, onClick = onLocate) {
+                        Text(
+                            "重新定位当前位置",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                     Spacer(Modifier.weight(1f))
                     if (nearby.isNotEmpty()) {
                         GlassChip(corner = 12.dp, onClick = {
@@ -106,48 +102,66 @@ fun NavPage(
         Spacer(Modifier.height(10.dp))
 
         GlassPanel(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp)) {
-            if (nearby.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.lazy.LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    bottom = LocalBottomInset.current
+                )
+            ) {
+                item {
                     Text(
-                        "暂无附近站点",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
+                        "公交站点",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
                     )
                 }
-            } else {
-                androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        bottom = LocalBottomInset.current
-                    )
-                ) {
-                    if (nearby.isNotEmpty()) {
-                        item {
-                            Text(
-                                "附近站点",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
-                            )
-                        }
-                        items(nearby.size) { i ->
-                            val st = nearby[i]
-                            NavRow(
-                                title = st.name,
-                                subtitle = if (st.dis >= 1000) String.format("%.1fkm", st.dis / 1000f) else "${st.dis}m",
-                                onClick = {
-                                    onOpen(
-                                        st.lat.toDoubleOrNull() ?: 0.0,
-                                        st.lon.toDoubleOrNull() ?: 0.0,
-                                        st.name
-                                    )
-                                }
-                            )
-                            TableDivider()
-                        }
+                if (nearby.isEmpty()) {
+                    item {
+                        Text(
+                            "暂无附近公交站点",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted,
+                            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 10.dp)
+                        )
                     }
-                    item { Spacer(Modifier.height(8.dp)) }
+                } else {
+                    items(nearby.size) { i ->
+                        val st = nearby[i]
+                        NavRow(
+                            title = st.name,
+                            subtitle = if (st.dis >= 1000) String.format("%.1fkm", st.dis / 1000f) else "${st.dis}m",
+                            onClick = {
+                                onOpen(
+                                    st.lat.toDoubleOrNull() ?: 0.0,
+                                    st.lon.toDoubleOrNull() ?: 0.0,
+                                    st.name
+                                )
+                            }
+                        )
+                        TableDivider()
+                    }
                 }
+                if (metroNearby.isNotEmpty()) {
+                    item {
+                        Text(
+                            "地铁站点",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(metroNearby.size) { i ->
+                        val st = metroNearby[i]
+                        NavRow(
+                            title = st.name,
+                            subtitle = if (st.dis >= 1000) String.format("%.1fkm", st.dis / 1000f) else "${st.dis.toInt()}m",
+                            onClick = { onOpen(st.lat, st.lng, st.name) }
+                        )
+                        TableDivider()
+                    }
+                }
+                item { Spacer(Modifier.height(8.dp)) }
             }
         }
     }

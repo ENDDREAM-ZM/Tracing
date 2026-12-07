@@ -269,16 +269,17 @@ private fun OtherLineCard(
                     val h = size.height
                     val r = 20.dp.toPx()
                     val sw = 1.dp.toPx()
+                    val half = sw / 2f
                     if (!roundTop && !roundBottom) {
-                        drawLine(line, Offset(0f, 0f), Offset(0f, h), sw)
-                        drawLine(line, Offset(w - sw, 0f), Offset(w - sw, h), sw)
+                        drawLine(line, Offset(half, 0f), Offset(half, h), sw)
+                        drawLine(line, Offset(w - half, 0f), Offset(w - half, h), sw)
                     } else {
                         clipRect(0f, 0f, w, h) {
                             drawRoundRect(
                                 color = line,
-                                topLeft = Offset(0f, if (roundTop) 0f else -r),
-                                size = Size(w, h + r),
-                                cornerRadius = CornerRadius(r, r),
+                                topLeft = Offset(half, if (roundTop) half else -r),
+                                size = Size(w - sw, h + r - sw),
+                                cornerRadius = CornerRadius(r - half, r - half),
                                 style = Stroke(sw)
                             )
                         }

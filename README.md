@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square" alt="最低 Android 9" />
   <img src="https://img.shields.io/badge/targetSdk-36-64748B?style=flat-square" alt="targetSdk 36" />
   <img src="https://img.shields.io/badge/Kotlin-2.3-7F52FF?style=flat-square" alt="Kotlin 2.3" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-2563EB?style=flat-square" alt="Apache-2.0 许可证" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=flat-square" alt="GPL-3.0 许可证" /></a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 ## 使用教程
 
-1. 安装 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases) 里的apk文件。
+1. 安装 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases)里的apk文件。
 2. 首次启动选择城市，定位可用时会自动选中当前城市。
 3. 首页查看附近公交与地铁站点，点进线路查看实时到站与时刻表。
 4. 需要提醒的站点设置到站提醒，提前 1、3、5 分或自定义分钟数。
@@ -86,7 +86,8 @@ amapKey=你的Key
 开源组件：
 
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：液态玻璃模糊、高光与阴影
-- [Miuix](https://github.com/compose-miuix-ui/miuix)：界面组件
+- [Miuix](https://github.com/compose-miuix-ui/miuix)：界面组件与模糊
+- [KernelSU](https://github.com/tiann/KernelSU)：液态玻璃底栏与拖动交互的参考实现
 - [Jetpack Compose](https://developer.android.com/jetpack/compose)：界面框架，含 Material 3
 - [AndroidX](https://developer.android.com/jetpack/androidx)：Core、Activity、Lifecycle、DataStore
 - [Kotlin](https://kotlinlang.org)：开发语言与标准库
@@ -94,4 +95,4 @@ amapKey=你的Key
 - [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)：JSON 解析
 - [OkHttp](https://square.github.io/okhttp) / [Okio](https://square.github.io/okio)：网络与 I/O
 
-本项目以 **Apache License 2.0** 发布，详见 [LICENSE](LICENSE)。
+本项目以 **GNU General Public License v3.0** 发布，详见 [LICENSE](LICENSE)。

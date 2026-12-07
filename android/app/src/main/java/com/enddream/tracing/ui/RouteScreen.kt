@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -226,21 +228,6 @@ fun RouteScreen(
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
-                        FavButton(
-                            fav = isFav,
-                            showLabel = true,
-                            onClick = {
-                                scope.launch {
-                                    Prefs.toggleFavorite(
-                                        ctx,
-                                        com.enddream.tracing.data.Favorite(
-                                            city, line, dir, favFrom, favTo, "bus"
-                                        )
-                                    )
-                                    isFav = Prefs.isFavorite(ctx, city, line, dir, "bus")
-                                }
-                            }
-                        )
                     }
                     val d0 = state.detail
                     if (d0 != null) {
@@ -283,29 +270,38 @@ fun RouteScreen(
             ) {
                 SpeedLegend()
                 Spacer(Modifier.weight(1f))
-                GlassChip(
-                    corner = 12.dp,
+                HeaderAction(
+                    text = "收藏",
+                    icon = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    iconTint = if (isFav) FavRed else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(SlotW),
+                    onClick = {
+                        scope.launch {
+                            Prefs.toggleFavorite(
+                                ctx,
+                                com.enddream.tracing.data.Favorite(
+                                    city, line, dir, favFrom, favTo, "bus"
+                                )
+                            )
+                            isFav = Prefs.isFavorite(ctx, city, line, dir, "bus")
+                        }
+                    }
+                )
+                Spacer(Modifier.width(SlotGap))
+                HeaderAction(
+                    text = "换向",
+                    modifier = Modifier.width(SlotW),
                     onClick = {
                         dir = if (dir == 1) 2 else 1
                         alerted = false
                     }
-                ) {
-                    Text(
-                        "换向",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-                GlassChip(corner = 12.dp, onClick = { showTimetable = true }) {
-                    Text(
-                        "时刻表",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
+                )
+                Spacer(Modifier.width(SlotGap))
+                HeaderAction(
+                    text = "时刻表",
+                    modifier = Modifier.width(SlotW),
+                    onClick = { showTimetable = true }
+                )
             }
 
             Spacer(Modifier.height(6.dp))
@@ -432,3 +428,6 @@ fun RouteScreen(
         }
     }
 }
+
+private val SlotW = 62.dp
+private val SlotGap = 6.dp

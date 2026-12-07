@@ -165,13 +165,14 @@ fun BusTimetableScreen(
                     Column(Modifier.padding(14.dp)) {
                         val a = amapSeg
                         val groups = estimatedGroups(a)
-                        NoticeBar("发车时刻按固定发车间隔推算，仅供参考，请提前候车")
                         Text(
                             "高德地图发车时刻表",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextMuted,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(bottom = 8.dp)
                         )
+                        NoticeBar("发车时刻按固定发车间隔推算，仅供参考，请提前候车")
+                        Spacer(Modifier.height(6.dp))
                         if (a == null) {
                             Text(
                                 "高德未收录该线路",
@@ -211,16 +212,17 @@ fun BusTimetableScreen(
 
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         item {
-                            NoticeBar(
-                                "时刻表基于历史数据统计，仅供参考，请提前候车",
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                            )
                             Text(
                                 "掌上公交发车时刻表",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextMuted,
-                                modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp)
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
                             )
+                            NoticeBar(
+                                "时刻表基于历史数据统计，仅供参考，请提前候车",
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
                         }
                         itemsIndexed(groups) { i, g ->
                             DepartGroupRow(
@@ -443,7 +445,7 @@ private fun FlowTimes(times: List<String>, nowMinute: Int) {
                     t,
                     style = MaterialTheme.typography.labelMedium,
                     fontSize = 12.sp,
-                    color = if (isNext) MaterialTheme.colorScheme.primary else TextSecondary,
+                    color = chipContentColor(isNext),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }

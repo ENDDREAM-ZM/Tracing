@@ -3,6 +3,7 @@ package com.enddream.tracing.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enddream.tracing.data.MetroLineRow
+import com.enddream.tracing.data.Geo
 import com.enddream.tracing.data.MetroParser
 import com.enddream.tracing.data.MetroStationRow
 import com.enddream.tracing.data.MetroText
@@ -19,6 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Calendar
+
+data class NearbyMetro(
+    val name: String,
+    val lat: Double,
+    val lng: Double,
+    val dis: Double
+)
 
 data class MetroNotice(
     val city: String,
@@ -106,10 +114,12 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         } else emptyList()
         val cand = cities.filter { it.cityname in sameProv }
         val pick = cand.getOrNull(0) ?: cities.firstOrNull() ?: return
+        if (_state.value.city?.citycode != pick.citycode) {
+            selectCity(pick, clearNotice = false)
+        }
         if (!noticeOff) {
             _state.value = _state.value.copy(notice = MetroNotice(cityName, pick.cityname))
         }
-        if (_state.value.city?.citycode != pick.citycode) selectCity(pick)
     }
 
     private fun provinceOf(cityName: String): String? {
@@ -120,6 +130,42 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         return com.enddream.tracing.data.MetroProvince.provinceCities.keys
             .firstOrNull { it.removeSuffix("省").removeSuffix("市") == key }
             ?: raw
+    }
+
+    private var navCities: List<MetroCity>? = null
+    private var navCityName: String = ""
+    private var navStations: List<MetroStationRow> = emptyList()
+
+    suspend fun nearbyMetroStations(
+        cityName: String,
+        lat: Double,
+        lng: Double,
+        limit: Int = 3
+    ): List<NearbyMetro> {
+        if (cityName.isBlank() || lat == 0.0 || lng == 0.0) return emptyList()
+        val cities = navCities ?: runCatching { api.metroCities() }
+            .getOrDefault(emptyList())
+            .also { navCities = it }
+        if (cities.isEmpty()) return emptyList()
+        val city = cities.firstOrNull { it.cityname == cityName } ?: return emptyList()
+        if (navCityName != city.cityname) {
+            val spell = runCatching { api.metroSpellMap() }
+                .getOrDefault(emptyMap())[city.adcode].orEmpty()
+            if (spell.isBlank()) return emptyList()
+            val raw = runCatching { api.metroNetwork(city.adcode, spell) }.getOrNull() ?: return emptyList()
+            navStations = MetroParser.parse(raw).flatMap { it.stations }
+            navCityName = city.cityname
+        }
+        val seen = HashSet<String>()
+        return navStations
+            .asSequence()
+            .filter { it.lat != 0.0 && it.lng != 0.0 }
+            .map { it to Geo.meters(lat, lng, it.lat, it.lng) }
+            .filter { (st, dis) -> dis in 0.0..3000.0 && seen.add(st.name) }
+            .sortedBy { it.second }
+            .take(limit)
+            .map { (st, dis) -> NearbyMetro(st.name, st.lat, st.lng, dis) }
+            .toList()
     }
 
     fun dismissNotice(forever: Boolean = false) {
@@ -139,14 +185,14 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
         )
     }
 
-    fun selectCity(city: MetroCity) {
+    fun selectCity(city: MetroCity, clearNotice: Boolean = true) {
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 loading = true,
                 error = null,
                 city = city,
                 selectedLine = null,
-                notice = null,
+                notice = if (clearNotice) null else _state.value.notice,
                 times = emptyMap(),
                 lineIdMap = emptyMap(),
                 reverse = false,
@@ -242,6 +288,7 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
     fun selectLineByName(name: String, reverse: Boolean) {
         val line = _state.value.lines.firstOrNull { it.fullName == name || it.name == name }
         if (line != null) {
+            autoDirection = false
             _state.value = _state.value.copy(
                 selectedLine = line,
                 reverse = reverse,
@@ -254,6 +301,7 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
     }
 
     fun selectLine(line: MetroLineRow) {
+        autoDirection = true
         _state.value = _state.value.copy(
             selectedLine = line,
             reverse = false,
@@ -263,6 +311,22 @@ class MetroViewModel(private val api: BusApi = BusApi()) : ViewModel() {
             noticeText = null
         )
         loadLineExt(line)
+    }
+
+    var autoDirection: Boolean = true
+
+    fun autoPickDirection(stationIndex: Int) {
+        if (!autoDirection) return
+        val line = _state.value.selectedLine ?: return
+        val n = line.stations.size
+        if (n <= 1) return
+        val idx = stationIndex.coerceIn(0, n - 1)
+        val toFirst = idx
+        val toLast = n - 1 - idx
+        val wantReverse = toFirst > toLast
+        if (_state.value.reverse != wantReverse) {
+            _state.value = _state.value.copy(reverse = wantReverse)
+        }
     }
 
     fun toggleDirection() {

@@ -282,7 +282,7 @@ private fun Grid5(items: List<String>, current: String, onPick: (String) -> Unit
                                 style = MaterialTheme.typography.labelMedium,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
-                                color = if (selected) MaterialTheme.colorScheme.primary else TextPrimary,
+                                color = chipContentColor(selected),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )

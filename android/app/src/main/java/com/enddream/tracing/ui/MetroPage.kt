@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
@@ -55,7 +57,10 @@ import com.enddream.tracing.data.MetroTimetable
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class
+)
 @Composable
 fun MetroPage(
     city: String,
@@ -112,7 +117,7 @@ fun MetroPage(
         vm.loadNotice(line, if (state.reverse) 2 else 1)
     }
 
-    LaunchedEffect(state.selectedLine?.fullName, state.reverse) {
+    LaunchedEffect(state.selectedLine?.fullName) {
         val line = state.selectedLine ?: return@LaunchedEffect
         currentStation = null
         if (line.stations.isEmpty()) return@LaunchedEffect
@@ -123,7 +128,11 @@ fun MetroPage(
             .minByOrNull { Geo.meters(pos.lat, pos.lng, it.lat, it.lng) }
             ?: return@LaunchedEffect
         val d = Geo.meters(pos.lat, pos.lng, best.lat, best.lng)
-        if (d in 0.0..600.0) currentStation = best.name
+        if (d in 0.0..600.0) {
+            currentStation = best.name
+            val idx = line.stations.indexOfFirst { it.name == best.name }
+            if (idx >= 0) vm.autoPickDirection(idx)
+        }
     }
 
     LaunchedEffect(state.selectedLine, alertStation, state.minuteOfDay, alertMinutes) {
@@ -260,9 +269,8 @@ fun MetroPage(
                                 }
                             )
                         }
-                        PullRefresh(
-                            refreshing = state.loading,
-                            onRefresh = { vm.reloadDetail() }
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.foundation.LocalOverscrollFactory provides null
                         ) {
                         RailList(
                             rows = rows,
@@ -563,32 +571,36 @@ private fun NoticeBanner(
     if (askClose) {
         GlassDialog(
             onDismissRequest = { askClose = false },
-            title = "关闭提示",
+            title = "提示",
             buttons = {
                 GlassDialogButton("取消") { askClose = false }
                 Spacer(Modifier.width(8.dp))
-                GlassDialogButton("关闭") {
+                GlassDialogButton("确认") {
                     askClose = false
                     onDismiss(forever)
                 }
             }
         ) {
-                Column {
+            Column {
+                Text(
+                    if (forever) "关闭后，之后不再显示「暂无地铁」提醒"
+                    else "关闭后，本次不再显示「暂无地铁」提醒",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.clickable { forever = !forever },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = forever, onCheckedChange = { forever = it })
                     Text(
-                        "关闭后不再提示「${notice.city} 暂无地铁」",
+                        "不再提醒",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
+                        color = TextSecondary
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = forever, onCheckedChange = { forever = it })
-                        Text(
-                            "永久关闭",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
                 }
+            }
         }
     }
     GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
@@ -700,26 +712,15 @@ private fun SubHeader(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (onFav != null || onReverse != null) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(SlotGap)
-                ) {
-                    if (onFav != null) {
-                        FavButton(
-                            fav = isFav,
-                            showLabel = true,
-                            modifier = Modifier.width(SlotW),
-                            onClick = onFav
-                        )
-                    }
-                    if (onReverse != null) {
-                        Pill(if (reverse) "正向" else "换向", Modifier.width(SlotW), onReverse)
-                    }
-                }
+            if (onReverse != null) {
+                HeaderAction(
+                    text = if (reverse) "正向" else "换向",
+                    modifier = Modifier.width(SlotW),
+                    onClick = onReverse
+                )
             }
         }
-        if (lengthText.isNotBlank() || priceText.isNotBlank() || onTimetable != null) {
+        if (lengthText.isNotBlank() || priceText.isNotBlank() || onTimetable != null || onFav != null) {
             Spacer(Modifier.height(SlotGap))
             Row(
                 Modifier.fillMaxWidth(),
@@ -749,8 +750,22 @@ private fun SubHeader(
                         )
                     }
                 }
+                if (onFav != null) {
+                    HeaderAction(
+                        text = "收藏",
+                        icon = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        iconTint = if (isFav) FavRed else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(SlotW),
+                        onClick = onFav
+                    )
+                    Spacer(Modifier.width(SlotGap))
+                }
                 if (onTimetable != null) {
-                    Pill("时刻表", Modifier.width(SlotW), onTimetable)
+                    HeaderAction(
+                        text = "时刻表",
+                        modifier = Modifier.width(SlotW),
+                        onClick = onTimetable
+                    )
                 }
             }
         }
@@ -759,26 +774,6 @@ private fun SubHeader(
 
 internal fun displayMetroLine(name: String): String =
     name.trim().removePrefix("地铁")
-
-@Composable
-private fun Pill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    GlassChip(modifier = modifier, corner = 12.dp, onClick = onClick) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 5.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-        }
-    }
-}
 
 private val SlotW = 62.dp
 private val SlotGap = 6.dp

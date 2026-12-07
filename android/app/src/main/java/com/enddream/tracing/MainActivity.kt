@@ -52,11 +52,14 @@ import com.enddream.tracing.ui.MainScaffold
 import com.enddream.tracing.ui.MapNav
 import com.enddream.tracing.ui.MainTab
 import com.enddream.tracing.ui.MetroPage
+import com.enddream.tracing.ui.AboutScreen
 import com.enddream.tracing.ui.NavPage
+import com.enddream.tracing.ui.NearbyMetro
 import com.enddream.tracing.ui.RouteScreen
 import com.enddream.tracing.ui.SettingsScreen
 import com.enddream.tracing.ui.StationLinesScreen
 import com.enddream.tracing.ui.TracingTheme
+import com.enddream.tracing.ui.UiStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +76,8 @@ sealed interface Screen {
         val to: String,
         val highlight: String = ""
     ) : Screen
+
+    data object About : Screen
 
     data class Station(
         val city: String,
@@ -96,12 +101,22 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 var themeMode by remember { mutableStateOf("auto") }
+                var uiStyle by remember { mutableStateOf(UiStyle.MATERIAL) }
                 LaunchedEffect(Unit) {
                     themeMode = runCatching { Prefs.themeMode(applicationContext) }
                         .getOrDefault("auto")
+                    uiStyle = UiStyle.of(
+                        runCatching { Prefs.uiStyle(applicationContext) }
+                            .getOrDefault(UiStyle.MATERIAL.key)
+                    )
                 }
-                TracingTheme(mode = themeMode) {
-                    App(themeMode = themeMode, onThemePicked = { themeMode = it })
+                TracingTheme(mode = themeMode, style = uiStyle) {
+                    App(
+                        themeMode = themeMode,
+                        onThemePicked = { themeMode = it },
+                        uiStyle = uiStyle,
+                        onStylePicked = { uiStyle = it }
+                    )
                 }
             }
         }
@@ -146,7 +161,12 @@ private fun CrashScreen(text: String, onClear: () -> Unit) {
 }
 
 @Composable
-private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
+private fun App(
+    themeMode: String,
+    onThemePicked: (String) -> Unit,
+    uiStyle: UiStyle,
+    onStylePicked: (UiStyle) -> Unit
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf<Screen>(Screen.Main) }
@@ -166,9 +186,13 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
     var prefsLoaded by remember { mutableStateOf(false) }
     var refreshSec by remember { mutableStateOf(10) }
     var floatBar by remember { mutableStateOf(true) }
+    var liquidGlass by remember { mutableStateOf(true) }
+    var barBlur by remember { mutableStateOf(true) }
     var notifyOn by remember { mutableStateOf(false) }
     var alertDefault by remember { mutableStateOf(3) }
     var allCities by remember { mutableStateOf(emptyList<String>()) }
+    var lastPos by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var metroNearby by remember { mutableStateOf(emptyList<NearbyMetro>()) }
 
     val busVm: BusViewModel = viewModel()
     val metroVm: com.enddream.tracing.ui.MetroViewModel = viewModel()
@@ -268,6 +292,8 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
         }
         refreshSec = runCatching { Prefs.refreshSec(ctx) }.getOrDefault(10)
         floatBar = runCatching { Prefs.floatBar(ctx) }.getOrDefault(true)
+        liquidGlass = runCatching { Prefs.liquidGlass(ctx) }.getOrDefault(true)
+        barBlur = runCatching { Prefs.barBlur(ctx) }.getOrDefault(true)
         notifyOn = runCatching { Prefs.notifyEnabled(ctx) }.getOrDefault(false)
         alertDefault = runCatching { Prefs.alertMinutes(ctx) }.getOrDefault(3)
         legalAgreed = runCatching { Prefs.legalAgreed(ctx) }.getOrDefault(false)
@@ -284,6 +310,15 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
             if (!AmapLoc.isBroken(ctx)) AmapLoc.init(ctx)
             Locate.clearCache()
             locateTick++
+        }
+    }
+
+    LaunchedEffect(city, lastPos) {
+        val p = lastPos ?: return@LaunchedEffect
+        if (city.isBlank()) return@LaunchedEffect
+        metroNearby = withContext(Dispatchers.IO) {
+            runCatching { metroVm.nearbyMetroStations(city, p.first, p.second) }
+                .getOrDefault(emptyList())
         }
     }
 
@@ -310,6 +345,7 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
             return@LaunchedEffect
         }
         busVm.locate(pos.lng, pos.lat)
+        lastPos = pos.lat to pos.lng
         val cities = withTimeoutOrNull(1500) {
             while (allCities.isEmpty()) kotlinx.coroutines.delay(60)
             allCities
@@ -334,6 +370,7 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                     busVm.setCity(hit)
                     busVm.loadAll()
                     busVm.locate(pos.lng, pos.lat)
+        lastPos = pos.lat to pos.lng
                 }
             }
         }
@@ -413,6 +450,8 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                 city = city,
                 onPickCity = { openCityPage() },
                 floatBar = floatBar,
+                liquidGlass = liquidGlass,
+                barBlur = barBlur,
                 topSlot = if (tab == MainTab.BUS) {
                     { com.enddream.tracing.ui.BusSearchBar(busStateForBar) { busVm.onKeywordChange(it) } }
                 } else null
@@ -468,6 +507,7 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                         NavPage(
                             city = city,
                             nearby = busState.nearbyDetail.map { it.station },
+                            metroNearby = metroNearby,
                             onOpen = { lat, lng, name -> navigate(lat, lng, name) },
                             onLocate = { locateNow() }
                         )
@@ -494,7 +534,14 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                             if (on) ensureNotifyPermission()
                         },
                         themeMode = themeMode,
+                        uiStyle = uiStyle,
+                        onStyleChange = { st ->
+                            onStylePicked(st)
+                            scope.launch { Prefs.setUiStyle(ctx, st.key) }
+                        },
                         floatBar = floatBar,
+                        liquidGlass = liquidGlass,
+                        barBlur = barBlur,
                         onThemeChange = { m ->
                             onThemePicked(m)
                             scope.launch { Prefs.setThemeMode(ctx, m) }
@@ -502,7 +549,20 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                         onFloatBarChange = { on ->
                             floatBar = on
                             scope.launch { Prefs.setFloatBar(ctx, on) }
+                            if (!on && liquidGlass) {
+                                liquidGlass = false
+                                scope.launch { Prefs.setLiquidGlass(ctx, false) }
+                            }
                         },
+                        onLiquidGlassChange = { on ->
+                            liquidGlass = on
+                            scope.launch { Prefs.setLiquidGlass(ctx, on) }
+                        },
+                        onBarBlurChange = { on ->
+                            barBlur = on
+                            scope.launch { Prefs.setBarBlur(ctx, on) }
+                        },
+                        onOpenAbout = { screen = Screen.About },
                     )
 
                     MainTab.FAVORITE -> {
@@ -532,6 +592,8 @@ private fun App(themeMode: String, onThemePicked: (String) -> Unit) {
                 }
             }
         }
+
+        is Screen.About -> AboutScreen(onBack = { screen = Screen.Main })
 
         is Screen.Route -> RouteScreen(
             city = s.city,

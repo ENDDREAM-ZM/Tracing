@@ -54,7 +54,7 @@ fun LineTableHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 3.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showLineCol) {
@@ -205,12 +205,6 @@ fun LineTableCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (firstLast != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TimeBadge(true, firstLast.first, 9)
-                            TimeBadge(false, firstLast.second, 9)
-                        }
-                    }
                 }
                 Spacer(Modifier.width(2.dp))
                 Text(

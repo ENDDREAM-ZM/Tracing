@@ -1,6 +1,8 @@
 package com.enddream.tracing.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -40,21 +45,23 @@ fun SettingsScreen(
     alertDefault: Int,
     onAlertDefaultChange: (Int) -> Unit,
     themeMode: String,
+    uiStyle: UiStyle,
+    onStyleChange: (UiStyle) -> Unit,
     floatBar: Boolean,
+    liquidGlass: Boolean,
+    barBlur: Boolean,
     onPickCity: () -> Unit,
     onRefreshChange: (Int) -> Unit,
     onNotifyChange: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit,
     onFloatBarChange: (Boolean) -> Unit,
+    onLiquidGlassChange: (Boolean) -> Unit,
+    onBarBlurChange: (Boolean) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     var showSources by remember { mutableStateOf(false) }
-    var showLicenses by remember { mutableStateOf(false) }
     var showPerms by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
-    val versionName = runCatching {
-        val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        pi.versionName.orEmpty()
-    }.getOrDefault("")
 
     Column(
         Modifier
@@ -64,6 +71,13 @@ fun SettingsScreen(
     ) {
         Spacer(Modifier.height(LocalTopInset.current))
         Group("外观") {
+            LabeledRowSeg("风格") {
+                SegRow(
+                    listOf(UiStyle.MATERIAL.key to "Material", UiStyle.MIUIX.key to "Miuix"),
+                    uiStyle.key
+                ) { onStyleChange(UiStyle.of(it)) }
+            }
+            RowDivider()
             LabeledRowSeg("主题") {
                 SegRow(
                     listOf("auto" to "跟随系统", "light" to "浅色", "dark" to "暗色"),
@@ -72,10 +86,27 @@ fun SettingsScreen(
             }
             RowDivider()
             ToggleRow(
+                title = "模糊",
+                subtitle = "启用顶栏和底栏的模糊效果",
+                checked = barBlur,
+                onChange = onBarBlurChange
+            )
+            RowDivider()
+            ToggleRow(
                 title = "悬浮底栏",
+                subtitle = if (isMiuix) "使用 Apple 风格的悬浮底栏" else null,
                 checked = floatBar,
                 onChange = onFloatBarChange
             )
+            if (isMiuix && floatBar) {
+                RowDivider()
+                ToggleRow(
+                    title = "液态玻璃",
+                    subtitle = "启用悬浮底栏的液态玻璃效果",
+                    checked = liquidGlass,
+                    onChange = onLiquidGlassChange
+                )
+            }
         }
 
         Group("数据") {
@@ -96,48 +127,11 @@ fun SettingsScreen(
                 onChange = onNotifyChange
             )
             RowDivider()
-            LabeledRowSeg("默认提前提醒") {
-                listOf("1", "3", "5", "8").forEach { m ->
-                    val selected = alertDefault == m.toInt()
-                    GlassChip(
-                        modifier = Modifier.weight(1f),
-                        corner = 11.dp,
-                        selected = selected,
-                        onClick = { onAlertDefaultChange(m.toInt()) }
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "$m 分",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary else TextPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
+            AlertDefaultRow(alertDefault, onAlertDefaultChange)
         }
 
         Group("关于") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "追迹",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(versionName, style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            }
+            LinkRow("关于追迹", "查看", onOpenAbout)
             RowDivider()
             LinkRow("数据来源", "查看") { showSources = true }
             RowDivider()
@@ -150,12 +144,6 @@ fun SettingsScreen(
             LinkRow("隐私政策", "查看") {
                 openUrl(ctx, PRIVACY_URL)
             }
-            RowDivider()
-            LinkRow("项目地址", "前往") {
-                openUrl(ctx, "https://github.com/ENDDREAM-ZM/Tracing")
-            }
-            RowDivider()
-            LinkRow("开放源代码许可", "查看") { showLicenses = true }
         }
 
         Spacer(Modifier.height(LocalBottomInset.current + 40.dp))
@@ -233,26 +221,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showLicenses) {
-        GlassDialog(
-            onDismissRequest = { showLicenses = false },
-            title = "开放源代码许可",
-            subtitle = "追迹使用的第三方开源组件",
-            buttons = {
-                GlassDialogButton("关闭") { showLicenses = false }
-            }
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                licenseList.forEach { item -> LicenseRow(item) }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "追迹自身以 MIT 许可证开源",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -304,106 +272,6 @@ private fun LinkRow(label: String, hint: String, onClick: () -> Unit) {
     }
 }
 
-private data class LicenseEntry(
-    val name: String,
-    val desc: String,
-    val license: String,
-    val url: String
-)
-
-private val licenseList = listOf(
-    LicenseEntry(
-        "AndroidLiquidGlass",
-        "液态玻璃模糊、高光与阴影效果",
-        "Apache-2.0",
-        "https://github.com/Kyant0/AndroidLiquidGlass"
-    ),
-    LicenseEntry(
-        "Jetpack Compose",
-        "Android 界面框架，含 Material 3 组件库",
-        "Apache-2.0",
-        "https://developer.android.com/jetpack/compose"
-    ),
-    LicenseEntry(
-        "Material Icons",
-        "界面图标",
-        "Apache-2.0",
-        "https://fonts.google.com/icons"
-    ),
-    LicenseEntry(
-        "AndroidX Core / Activity / Lifecycle",
-        "系统能力、页面生命周期与 Compose 集成",
-        "Apache-2.0",
-        "https://developer.android.com/jetpack/androidx"
-    ),
-    LicenseEntry(
-        "AndroidX DataStore",
-        "设置项与收藏的本地存储",
-        "Apache-2.0",
-        "https://developer.android.com/topic/libraries/architecture/datastore"
-    ),
-    LicenseEntry(
-        "Kotlin",
-        "开发语言与标准库",
-        "Apache-2.0",
-        "https://kotlinlang.org"
-    ),
-    LicenseEntry(
-        "kotlinx.coroutines",
-        "协程与异步任务",
-        "Apache-2.0",
-        "https://github.com/Kotlin/kotlinx.coroutines"
-    ),
-    LicenseEntry(
-        "kotlinx.serialization",
-        "JSON 解析",
-        "Apache-2.0",
-        "https://github.com/Kotlin/kotlinx.serialization"
-    ),
-    LicenseEntry(
-        "OkHttp",
-        "网络请求",
-        "Apache-2.0",
-        "https://square.github.io/okhttp"
-    ),
-    LicenseEntry(
-        "Okio",
-        "OkHttp 依赖的 I/O 库",
-        "Apache-2.0",
-        "https://square.github.io/okio"
-    )
-)
-
-@Composable
-private fun LicenseRow(item: LicenseEntry) {
-    val ctx = LocalContext.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable { openUrl(ctx, item.url) }
-            .padding(vertical = 5.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                item.license,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
-        }
-        Text(
-            item.desc,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextMuted
-        )
-    }
-}
-
 @Composable
 private fun CityButton(city: String, onClick: () -> Unit) {
     Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -441,12 +309,79 @@ private fun CityButton(city: String, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    "›",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextMuted
-                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlertDefaultRow(current: Int, onChange: (Int) -> Unit) {
+    val presets = listOf(1, 3, 5)
+    var customText by remember {
+        mutableStateOf(if (current in presets) "8" else current.toString())
+    }
+    val customSelected = current !in presets
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp)) {
+        Text("默认提前提醒", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            presets.forEach { m ->
+                val selected = current == m
+                GlassChip(
+                    modifier = Modifier.weight(1f),
+                    corner = 11.dp,
+                    selected = selected,
+                    onClick = { onChange(m) }
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "$m 分",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = chipContentColor(selected),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            GlassChip(
+                modifier = Modifier.weight(1f),
+                corner = 11.dp,
+                selected = customSelected,
+                onClick = {
+                    customText.toIntOrNull()?.let { if (it in 1..60) onChange(it) }
+                }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    BasicTextField(
+                        value = customText,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(2)
+                            customText = digits
+                            digits.toIntOrNull()?.let { if (it in 1..60) onChange(it) }
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.labelMedium.copy(
+                            color = chipContentColor(customSelected),
+                            textAlign = TextAlign.Center
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(22.dp)
+                    )
+                    Text(
+                        " 分",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = chipContentColor(customSelected),
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -486,7 +421,11 @@ private fun ToggleRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted)
             }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        if (isMiuix) {
+            top.yukonga.miuix.kmp.basic.Switch(checked = checked, onCheckedChange = onChange)
+        } else {
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
     }
 }
 
@@ -513,7 +452,7 @@ private fun RowScope.SegRow(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) MaterialTheme.colorScheme.primary else TextPrimary,
+                    color = chipContentColor(selected),
                     maxLines = 1
                 )
             }
@@ -535,10 +474,13 @@ private val permList = listOf(
 )
 
 val TextPrimary: Color
-    @Composable get() = if (LocalDark.current) Color(0xFFE8EAEC) else Color(0xFF1A1C1B)
+    @Composable get() = if (isMiuix) MaterialTheme.colorScheme.onSurface
+    else if (LocalDark.current) Color(0xFFE8EAEC) else Color(0xFF1A1C1B)
 
 val TextSecondary: Color
-    @Composable get() = if (LocalDark.current) Color(0xFFB6BCC2) else Color(0xFF4A504E)
+    @Composable get() = if (isMiuix) MaterialTheme.colorScheme.onSurfaceVariant
+    else if (LocalDark.current) Color(0xFFB6BCC2) else Color(0xFF4A504E)
 
 val TextMuted: Color
-    @Composable get() = if (LocalDark.current) Color(0xFF868D93) else Color(0xFF868C8A)
+    @Composable get() = if (isMiuix) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    else if (LocalDark.current) Color(0xFF868D93) else Color(0xFF868C8A)

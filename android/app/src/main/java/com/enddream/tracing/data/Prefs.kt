@@ -36,6 +36,9 @@ object Prefs {
     private val KEY_LEGAL = booleanPreferencesKey("legal_agreed")
     private val KEY_THEME = stringPreferencesKey("theme_mode")
     private val KEY_FLOAT_BAR = booleanPreferencesKey("float_bar")
+    private val KEY_LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
+    private val KEY_BAR_BLUR = booleanPreferencesKey("bar_blur")
+    private val KEY_UI_STYLE = stringPreferencesKey("ui_style")
     private val KEY_METRO_NOTICE = booleanPreferencesKey("metro_notice_off")
     private val KEY_CITY_SET = booleanPreferencesKey("city_set")
     private val KEY_RT_ORIENT = stringPreferencesKey("rt_orientation")
@@ -124,6 +127,27 @@ object Prefs {
 
     suspend fun setFloatBar(ctx: Context, on: Boolean) {
         ctx.dataStore.edit { it[KEY_FLOAT_BAR] = on }
+    }
+
+    suspend fun liquidGlass(ctx: Context): Boolean =
+        ctx.dataStore.data.first()[KEY_LIQUID_GLASS] ?: true
+
+    suspend fun setLiquidGlass(ctx: Context, on: Boolean) {
+        ctx.dataStore.edit { it[KEY_LIQUID_GLASS] = on }
+    }
+
+    suspend fun barBlur(ctx: Context): Boolean =
+        ctx.dataStore.data.first()[KEY_BAR_BLUR] ?: true
+
+    suspend fun setBarBlur(ctx: Context, on: Boolean) {
+        ctx.dataStore.edit { it[KEY_BAR_BLUR] = on }
+    }
+
+    suspend fun uiStyle(ctx: Context): String =
+        ctx.dataStore.data.first()[KEY_UI_STYLE].orEmpty().ifBlank { "material" }
+
+    suspend fun setUiStyle(ctx: Context, key: String) {
+        ctx.dataStore.edit { it[KEY_UI_STYLE] = key }
     }
 
     suspend fun rtOrientation(ctx: Context): String =
