@@ -34,7 +34,7 @@
 
 ## 使用教程
 
-1. 安装 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases)里的apk文件。
+1. 安装 [Releases](https://github.com/ENDDREAM-ZM/Tracing/releases) 里的apk文件。
 2. 首次启动选择城市，定位可用时会自动选中当前城市。
 3. 首页查看附近公交与地铁站点，点进线路查看实时到站与时刻表。
 4. 需要提醒的站点设置到站提醒，提前 1、3、5 分或自定义分钟数。
