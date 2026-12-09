@@ -297,9 +297,9 @@ private fun App(
         notifyOn = runCatching { Prefs.notifyEnabled(ctx) }.getOrDefault(false)
         alertDefault = runCatching { Prefs.alertMinutes(ctx) }.getOrDefault(3)
         legalAgreed = runCatching { Prefs.legalAgreed(ctx) }.getOrDefault(false)
-        val amapDied = AmapLoc.wasInflight(ctx)
-        if (amapDied) AmapLoc.markBroken(ctx)
-        AmapLoc.clearInflight(ctx)
+        val amapDied = Loc.wasInflight(ctx)
+        if (amapDied) Loc.markBroken(ctx)
+        Loc.clearInflight(ctx)
         if (notifyOn) ensureNotifyPermission()
         prefsLoaded = true
     }
@@ -307,7 +307,7 @@ private fun App(
 
     LaunchedEffect(legalAgreed) {
         if (legalAgreed) {
-            if (!AmapLoc.isBroken(ctx)) AmapLoc.init(ctx)
+            if (!Loc.isBroken(ctx)) Loc.init(ctx)
             Locate.clearCache()
             locateTick++
         }

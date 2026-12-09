@@ -19,8 +19,8 @@ class TracingApp : Application() {
             runCatching {
                 File(filesDir, "crash.txt").writeText(text)
             }
-            if (touchesAmap(text) || AmapLoc.wasInflight(applicationContext)) {
-                runCatching { AmapLoc.markBroken(applicationContext) }
+            if (touchesAmap(text) || Loc.wasInflight(applicationContext)) {
+                runCatching { Loc.markBroken(applicationContext) }
             }
             prev?.uncaughtException(thread, throwable)
         }

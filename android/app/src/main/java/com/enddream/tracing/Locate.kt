@@ -25,7 +25,7 @@ object Locate {
     suspend fun enabled(ctx: Context): Boolean {
         val now = System.currentTimeMillis()
         agreeCache?.let { (t, v) -> if (now - t < 10_000) return v }
-        val v = !AmapLoc.isBroken(ctx)
+        val v = !Loc.isBroken(ctx)
         agreeCache = now to v
         return v
     }
@@ -53,7 +53,7 @@ object Locate {
         if (!granted(ctx)) return null
         val now = System.currentTimeMillis()
         lastFix?.let { (t, p) -> if (now - t <= maxAgeMs) return p }
-        val amap = if (enabled(ctx)) runCatching { AmapLoc.once(ctx, timeoutMs) }.getOrNull() else null
+        val amap = if (enabled(ctx)) runCatching { Loc.once(ctx, timeoutMs) }.getOrNull() else null
         if (amap != null) {
             cachedCity = now to cityList(amap)
             val p = Pos(amap.lng, amap.lat)
@@ -61,7 +61,7 @@ object Locate {
             return p
         }
         val sys = systemFix(ctx, timeoutMs) ?: return null
-        val (la, ln) = AmapLoc.toGcj02(ctx, sys.second, sys.first)
+        val (la, ln) = Loc.toGcj02(ctx, sys.second, sys.first)
         val p = Pos(ln, la)
         lastFix = now to p
         return p
@@ -71,14 +71,14 @@ object Locate {
         val now = System.currentTimeMillis()
         cachedCity?.let { (t, v) -> if (now - t < 5 * 60 * 1000 && v.isNotEmpty()) return v }
         val fromAmap = if (enabled(ctx)) {
-            runCatching { AmapLoc.fixAt(ctx, lat, lng) }.getOrNull()?.let { cityList(it) }.orEmpty()
+            runCatching { Loc.fixAt(ctx, lat, lng) }.getOrNull()?.let { cityList(it) }.orEmpty()
         } else emptyList()
         val r = if (fromAmap.isNotEmpty()) fromAmap else geocoderCandidates(ctx, lat, lng)
         if (r.isNotEmpty()) cachedCity = now to r
         return r
     }
 
-    private fun cityList(f: AmapLoc.Fix): List<String> = listOfNotNull(
+    private fun cityList(f: Loc.Fix): List<String> = listOfNotNull(
         f.district,
         f.city?.let { if (it.endsWith("市")) it else "${it}市" },
         f.city,

@@ -12,6 +12,25 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val aggregate = gradle.startParameter.taskNames.any { t ->
+    val n = t.substringAfterLast(":").lowercase()
+    n == "assemble" || n == "assemblerelease" || n == "assembledebug" || n == "build"
+}
+if (aggregate) {
+    throw GradleException(
+        """
+        |必须指定定位方案，二选一，没有默认值：
+        |
+        |  系统定位（不需要 SDK、不需要 Key）：
+        |    ./gradlew :app:assembleSystemRelease
+        |
+        |  高德定位（需自行到高德开放平台申请 SDK 与 Key）：
+        |    ./gradlew :app:assembleAmapRelease
+        |
+        |""".trimMargin()
+    )
+}
+
 android {
     namespace = "com.enddream.tracing"
     compileSdk = 37
@@ -24,8 +43,6 @@ android {
         versionCode = 330
         versionName = "1.6.0"
         vectorDrawables.useSupportLibrary = true
-        manifestPlaceholders["amapKey"] =
-            keystoreProps.getProperty("amapKey") ?: "00000000000000000000000000000000"
     }
 
     signingConfigs {
@@ -42,6 +59,20 @@ android {
     lint {
         checkReleaseBuilds = false
         abortOnError = false
+    }
+
+    flavorDimensions += "loc"
+
+    productFlavors {
+        create("system") {
+            dimension = "loc"
+            manifestPlaceholders["amapKey"] = ""
+        }
+        create("amap") {
+            dimension = "loc"
+            manifestPlaceholders["amapKey"] =
+                keystoreProps.getProperty("amapKey") ?: ""
+        }
     }
 
     buildTypes {
@@ -103,5 +134,8 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.3")
-    implementation(files("libs/amap-location-11.3.101.jar"))
+}
+
+dependencies {
+    "amapImplementation"(files("libs/amap-location-11.3.101.jar"))
 }

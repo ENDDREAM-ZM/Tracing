@@ -51,24 +51,39 @@
 
 需要 Android SDK 36 与 JDK 17。
 
-```bash
-cd android
-./gradlew :app:assembleRelease
-```
+定位方案有两种，构建时必须显式二选一，没有默认值：
 
-产物位于 `app/build/outputs/apk/release/app-release.apk`。签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
+| 方案 | 命令 | 说明 |
+| :--- | :--- | :--- |
+| 系统定位 | `./gradlew :app:assembleSystemRelease` | 用 Android 系统定位，不需要任何 SDK 与 Key |
+| 高德定位 | `./gradlew :app:assembleAmapRelease` | 需要自行申请高德定位 SDK 与 Key |
 
-定位需要在高德开放平台申请 SDK Key，并写进 `android/keystore.properties`：
+直接跑 `assembleRelease` 或 `build` 会报错并提示选择。
+
+产物：
+
+- 系统定位版：`app/build/outputs/apk/system/release/app-system-release.apk`
+- 高德定位版：`app/build/outputs/apk/amap/release/app-amap-release.apk`
+
+签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
+
+### 高德定位版需要自备 SDK 与 Key
+
+本仓库不包含高德定位 SDK。
+
+1. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用并申请 Android 定位 SDK 的 Key，包名填 `com.enddream.tracing`。
+2. 下载「定位 SDK」，把 `amap-location-*.jar` 放到 `android/app/libs/`，把 `libapssdk.so`（arm64-v8a 与 armeabi-v7a）放到 `android/app/src/amap/jniLibs/` 对应目录。
+3. 把 Key 写进 `android/keystore.properties`：
 
 ```properties
 amapKey=你的Key
 ```
 
-缺少该 Key 时构建仍可通过，但高德定位不可用，会回退系统定位。
+缺少 SDK 时高德版无法编译；缺少 Key 时定位不可用。
 
 ## 隐私
 
-位置信息由高德定位 SDK 提供，同意《隐私政策》后启用；定位异常时自动改用系统定位。应用不上传任何个人数据，只向数据源请求线路、站点与到站信息。
+系统定位版使用 Android 系统定位服务；高德定位版在同意《隐私政策》后启用高德定位 SDK，失败时回退系统定位。应用不上传任何个人数据，只向数据源请求线路、站点与到站信息。
 
 ## 法律
 

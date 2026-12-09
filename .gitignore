@@ -1,0 +1,13 @@
+# 高德定位 SDK（需自行申请后放入，不随仓库分发）
+
+android/app/libs/amap-location-*.jar
+android/app/src/amap/jniLibs/*/libapssdk.so
+
+# 构建产物与本地配置
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
