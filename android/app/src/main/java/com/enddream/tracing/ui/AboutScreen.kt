@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +27,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import com.enddream.tracing.R
 
 private const val PROJECT_URL = "https://github.com/ENDDREAM-ZM/Tracing"
 
@@ -43,6 +48,13 @@ private data class LicenseEntry(
     val version: String,
     val license: String,
     val url: String
+)
+
+private val projectLicense = LicenseEntry(
+    "追迹 Tracing",
+    "本应用",
+    "GPL-3.0",
+    "https://www.gnu.org/licenses/gpl-3.0.txt"
 )
 
 private val licenseList = listOf(
@@ -66,6 +78,7 @@ private val licenseList = listOf(
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    var showLicense by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }
             .getOrDefault("")
@@ -174,6 +187,39 @@ fun AboutScreen(onBack: () -> Unit) {
                         color = TextMuted
                     )
                 }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { showLicense = true }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "开源许可",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = TextPrimary
+                        )
+                        Text(
+                            "${projectLicense.license} · 点击查看全文",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted
+                        )
+                    }
+                    Text(
+                        "›",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextMuted
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(
@@ -204,6 +250,42 @@ fun AboutScreen(onBack: () -> Unit) {
                     androidx.compose.foundation.layout.WindowInsets.navigationBars
                         .asPaddingValues().calculateBottomPadding() + 30.dp
                 )
+            )
+        }
+    }
+
+    if (showLicense) {
+        LicenseTextDialog(onClose = { showLicense = false })
+    }
+}
+
+@Composable
+private fun LicenseTextDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val text = remember {
+        runCatching {
+            ctx.resources.openRawResource(R.raw.gpl3)
+                .bufferedReader().use { it.readText() }
+        }.getOrDefault("")
+    }
+    GlassDialog(
+        onDismissRequest = onClose,
+        title = "GNU General Public License v3.0",
+        buttons = {
+            GlassDialogButton("关闭") { onClose() }
+        }
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
             )
         }
     }
