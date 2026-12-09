@@ -95,4 +95,6 @@ amapKey=你的Key
 - [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)：JSON 解析
 - [OkHttp](https://square.github.io/okhttp) / [Okio](https://square.github.io/okio)：网络与 I/O
 
+Copyright (C) 2026 ENDDREAM
+
 本项目以 **GNU General Public License v3.0** 发布，详见 [LICENSE](LICENSE)。
