@@ -51,32 +51,32 @@
 
 需要 Android SDK 36 与 JDK 17。
 
-构建时必须显式指定两件事，都没有默认值：**应用包名**和**定位方案**。
+构建前必须指定两件事，都没有默认值：**应用包名**和**定位方案**。
 
 ### 1. 应用包名
 
-`applicationId` 不再写死，由构建者自己填。两种写法：
+包名随便填，写你自己想要的就行，比如 `com.yourname.tracing`。
 
 ```bash
 ./gradlew :app:assembleSystemRelease -PappId=com.yourname.tracing
 ```
 
-或写进 `android/keystore.properties`：
+也可以写进 `android/keystore.properties`：
 
 ```properties
 appId=com.yourname.tracing
 ```
 
-源码的 `namespace` 固定为 `com.enddream.tracing`，只影响 Java/Kotlin 包名与 R 类，不影响应用身份。
+不填会报错并提示。源码里的 `namespace` 固定为 `com.enddream.tracing`，它只决定 Java/Kotlin 包结构和 R 类，跟应用身份（包名）无关，不用改。
 
 ### 2. 定位方案
 
 二选一：
 
-| 方案 | 命令 | 说明 |
+| 方案 | 命令 | 需要什么 |
 | :--- | :--- | :--- |
-| 系统定位 | `./gradlew :app:assembleSystemRelease` | 用 Android 系统定位，不需要任何 SDK 与 Key |
-| 高德定位 | `./gradlew :app:assembleAmapRelease` | 需要自行申请高德定位 SDK 与 Key |
+| 系统定位 | `./gradlew :app:assembleSystemRelease` | 什么都不用准备 |
+| 高德定位 | `./gradlew :app:assembleAmapRelease` | 自己申请高德 SDK 与 Key，见下节 |
 
 直接跑 `assembleRelease` 或 `build` 会报错并提示选择。
 
@@ -87,19 +87,24 @@ appId=com.yourname.tracing
 
 签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
 
-### 高德定位版需要自备 SDK 与 Key
+### 高德定位版要自己接 SDK 和申请 Key
 
-本仓库不包含高德定位 SDK。
+本仓库不分发高德定位 SDK，也不提供 Key。
 
-1. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用并申请 Android 定位 SDK 的 Key。**包名必须填你构建时用的 `appId`**，签名 SHA1 必须与你自己的签名一致。
-2. 下载「定位 SDK」，把 `amap-location-*.jar` 放到 `android/app/libs/`，把 `libapssdk.so`（arm64-v8a 与 armeabi-v7a）放到 `android/app/src/amap/jniLibs/` 对应目录。
-3. 把 Key 写进 `android/keystore.properties`：
+**高德 Key 是绑定包名的**——你构建时用的 `appId` 是什么，申请 Key 时就必须填什么，两者对不上定位会失败（返回错误码 12）。签名 SHA1 也要和你自己的签名一致。
+
+步骤：
+
+1. 先读高德官方的定位 SDK 接入文档：<https://lbs.amap.com/api/android-location-sdk/locationsummary/>
+2. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用，**用你自己的包名 + 签名 SHA1 申请 Android 定位 SDK 的 Key**
+3. 下载「定位 SDK」，把 `amap-location-*.jar` 放到 `android/app/libs/`，把 `libapssdk.so`（arm64-v8a 与 armeabi-v7a）放到 `android/app/src/amap/jniLibs/` 对应目录
+4. 把 Key 写进 `android/keystore.properties`：
 
 ```properties
 amapKey=你的Key
 ```
 
-缺少 SDK 时高德版无法编译；缺少 Key 时定位不可用。
+缺 SDK 时高德版编译不过；缺 Key 时能编译但定位不可用。
 
 ## 隐私
 
