@@ -160,7 +160,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(start = 8.dp, bottom = 7.dp)
             )
             GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                Row(
+                Column {
+                    Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable { ExternalApp.openUrl(ctx, PROJECT_URL) }
@@ -219,6 +220,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                         color = TextMuted
                     )
+                }
                 }
             }
             Spacer(Modifier.height(14.dp))
