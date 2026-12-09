@@ -12,6 +12,30 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val appId: String = (findProperty("appId") as String?)
+    ?: keystoreProps.getProperty("appId")
+    ?: run {
+        throw GradleException(
+            """
+            |未指定应用包名（applicationId）。
+            |
+            |  通过命令行传入：
+            |    ./gradlew :app:assembleSystemRelease -PappId=com.example.tracing
+            |
+            |  或写进 android/keystore.properties：
+            |    appId=com.example.tracing
+            |
+            |注意：包名必须与高德开放平台申请 Key 时填写的包名一致，
+            |供高德定位版使用。系统定位版可任意填写。
+            |
+            |""".trimMargin()
+        )
+    }
+
+if (!appId.matches(Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"))) {
+    throw GradleException("包名格式不合法：$appId（示例：com.example.tracing）")
+}
+
 val aggregate = gradle.startParameter.taskNames.any { t ->
     val n = t.substringAfterLast(":").lowercase()
     n == "assemble" || n == "assemblerelease" || n == "assembledebug" || n == "build"
@@ -37,7 +61,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "com.enddream.tracing"
+        applicationId = appId
         minSdk = 28
         targetSdk = 36
         versionCode = 330

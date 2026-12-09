@@ -51,7 +51,27 @@
 
 需要 Android SDK 36 与 JDK 17。
 
-定位方案有两种，构建时必须显式二选一，没有默认值：
+构建时必须显式指定两件事，都没有默认值：**应用包名**和**定位方案**。
+
+### 1. 应用包名
+
+`applicationId` 不再写死，由构建者自己填。两种写法：
+
+```bash
+./gradlew :app:assembleSystemRelease -PappId=com.yourname.tracing
+```
+
+或写进 `android/keystore.properties`：
+
+```properties
+appId=com.yourname.tracing
+```
+
+源码的 `namespace` 固定为 `com.enddream.tracing`，只影响 Java/Kotlin 包名与 R 类，不影响应用身份。
+
+### 2. 定位方案
+
+二选一：
 
 | 方案 | 命令 | 说明 |
 | :--- | :--- | :--- |
@@ -71,7 +91,7 @@
 
 本仓库不包含高德定位 SDK。
 
-1. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用并申请 Android 定位 SDK 的 Key，包名填 `com.enddream.tracing`。
+1. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用并申请 Android 定位 SDK 的 Key。**包名必须填你构建时用的 `appId`**，签名 SHA1 必须与你自己的签名一致。
 2. 下载「定位 SDK」，把 `amap-location-*.jar` 放到 `android/app/libs/`，把 `libapssdk.so`（arm64-v8a 与 armeabi-v7a）放到 `android/app/src/amap/jniLibs/` 对应目录。
 3. 把 Key 写进 `android/keystore.properties`：
 
