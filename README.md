@@ -21,7 +21,7 @@
 追迹把公交实时到站、地铁线网与首末班、线路收藏、步行导航整合在一个应用里。
 
 > [!IMPORTANT]
-> 公交与地铁数据来自掌上公交、高德地图的公开接口，非官方授权数据，到站时间与时刻表仅供参考，实际以运营方为准
+> 公交与地铁数据来自掌上公交、高德地图。到站时间与时刻表仅供参考，实际以运营方为准
 
 ## 功能一览
 
@@ -51,34 +51,34 @@
 
 需要 Android SDK 36 与 JDK 17。
 
-构建前必须指定两件事，都没有默认值：**应用包名**和**定位方案**。
+构建前必须指定**应用包名**和**定位方案**
 
 ### 1. 应用包名
 
-包名随便填，写你自己想要的就行，比如 `com.yourname.tracing`。
+包名可自行填写，无固定要求
 
 ```bash
-./gradlew :app:assembleSystemRelease -PappId=com.yourname.tracing
+./gradlew :app:assembleSystemRelease -PappId=Your PackageName
 ```
 
 也可以写进 `android/keystore.properties`：
 
 ```properties
-appId=com.yourname.tracing
+appId=Your PackageName
 ```
 
-不填会报错并提示。源码里的 `namespace` 固定为 `com.enddream.tracing`，它只决定 Java/Kotlin 包结构和 R 类，跟应用身份（包名）无关，不用改。
+如不填写包名将会报错并进行提示。源码里的 `namespace` 固定为 `com.enddream.tracing`，它只决定 Java/Kotlin 包结构和 R 类，跟应用包名无关。
 
 ### 2. 定位方案
 
 二选一：
 
-| 方案 | 命令 | 需要什么 |
+| 方案 | 命令 | 要求 |
 | :--- | :--- | :--- |
-| 系统定位 | `./gradlew :app:assembleSystemRelease` | 什么都不用准备 |
-| 高德定位 | `./gradlew :app:assembleAmapRelease` | 自己申请高德 SDK 与 Key，见下节 |
+| 系统定位 | `./gradlew :app:assembleSystemRelease` | 无 |
+| 高德定位 | `./gradlew :app:assembleAmapRelease` | 高德 SDK 与 Key |
 
-直接跑 `assembleRelease` 或 `build` 会报错并提示选择。
+如不进行选择，直接进行构建命令 `assembleRelease` 或 `build` 会报错并提示选择方案。
 
 产物：
 
@@ -87,24 +87,24 @@ appId=com.yourname.tracing
 
 签名信息放在 `android/keystore.properties` 与 `android/keystore/`，两者不纳入版本库。
 
-### 高德定位版要自己接 SDK 和申请 Key
+### 高德定位版需自行接入 SDK 和申请 Key
 
-本仓库不分发高德定位 SDK，也不提供 Key。
+本仓库不分发高德定位 SDK 相关文件，也不提供 Key。
 
-**高德 Key 是绑定包名的**——你构建时用的 `appId` 是什么，申请 Key 时就必须填什么，两者对不上定位会失败（返回错误码 12）。签名 SHA1 也要和你自己的签名一致。
+**高德 Key 绑定包名**——构建时用的 `appId` 是什么，申请 Key 时就必须填什么，两者对不上定位会失败（返回错误码 12）。签名 SHA1 也要和你自己的签名一致。
 
-步骤：
+高德定位SDK接入步骤：
 
-1. 先读高德官方的定位 SDK 接入文档：<https://lbs.amap.com/api/android-location-sdk/locationsummary/>
-2. 到 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用，**用你自己的包名 + 签名 SHA1 申请 Android 定位 SDK 的 Key**
+1. 进入 [高德开放平台](https://lbs.amap.com/) 注册开发者，创建应用，**用你自己的包名 + 签名 SHA1 申请 Android 定位 SDK 的 Key**
+2. 阅读高德官方的定位 SDK 接入文档：<https://lbs.amap.com/api/android-location-sdk/locationsummary/>
 3. 下载「定位 SDK」，把 `amap-location-*.jar` 放到 `android/app/libs/`，把 `libapssdk.so`（arm64-v8a 与 armeabi-v7a）放到 `android/app/src/amap/jniLibs/` 对应目录
 4. 把 Key 写进 `android/keystore.properties`：
 
 ```properties
-amapKey=你的Key
+amapKey=Your Key
 ```
 
-缺 SDK 时高德版编译不过；缺 Key 时能编译但定位不可用。
+缺 SDK 时高德版编译不会成功，缺 Key 时能正常编译，但高德定位不可用。
 
 ## 隐私
 
